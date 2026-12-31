@@ -105,14 +105,17 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
     item.ariaLabel = item.title;
     return item;
   };
-  // The arrow of each compass button shows where that direction points in the picture.
-  const compass = COMPASS.map(({ letter, name, bearing, northM, eastM }) => {
-    const arrow = h("i", { textContent: "↑", ariaHidden: "true" });
-    const item = move(letter, name, northM, eastM);
-    item.className = letter;
-    item.append(arrow);
-    return { bearing, arrow, item };
-  });
+  // The compass turns with the camera: the top of the dial is the direction in which the camera looks.
+  const compass = h(
+    "div",
+    { className: "compass", title: "The top is the direction in which the camera looks" },
+    h("i", { ariaHidden: "true" }),
+    ...COMPASS.map(({ letter, name, bearing, northM, eastM }) => {
+      const item = move(letter, name, northM, eastM);
+      item.style.setProperty("--bearing", `${bearing}deg`);
+      return item;
+    }),
+  );
   const height = numberField(
     "Height",
     { min: 0, max: 1600, step: 1, unit: "ft", name: "Object height, ft above sea" },
@@ -142,8 +145,14 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
     h(
       "div",
       { className: "mover" },
-      h("div", { className: "compass" }, ...compass.map((c) => c.item)),
-      h("div", { className: "stack" }, move("Up", "up", 0, 0, 1), move("Down", "down", 0, 0, -1)),
+      compass,
+      h(
+        "div",
+        { className: "stack" },
+        move("▲", "up", 0, 0, 1),
+        h("small", { textContent: "Height" }),
+        move("▼", "down", 0, 0, -1),
+      ),
       h("div", { className: "stack segments" }, ...steps.map((s) => s.item)),
     ),
     height.element,
@@ -206,7 +215,7 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
         where.textContent = !object?.end ? "Position" : atEnd() ? "Position at B" : "Position at A";
         sameHeight.hidden = !atEnd();
       }
-      for (const { bearing, arrow } of compass) arrow.style.rotate = `${bearing - state.view.heading}deg`;
+      compass.style.setProperty("--turn", `${-state.view.heading}deg`);
       const place = current();
       if (place) {
         height.show(metersToFeet(aboveSeaLevelM(place)));

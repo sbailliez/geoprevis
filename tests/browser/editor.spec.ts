@@ -121,6 +121,11 @@ test("moves an object to the east, then goes back with undo", async ({ editor, s
   await expect.poll(async () => (await saved(editor, store)).shots[0]?.objects.length).toBe(1);
   const first = (await store.read()).project.shots[0]?.objects[0];
   await press(editor, "10 m");
+  // The camera looks to the north, so the north is at the top of the compass.
+  const top = async (name: string) =>
+    (await editor.getByRole("button", { name: `Move the object ${name}`, exact: true }).boundingBox())?.y ??
+    0;
+  expect(await top("north")).toBeLessThan((await top("east")) - 20);
   await press(editor, "Move the object east");
   await expect
     .poll(async () => (await saved(editor, store)).shots[0]?.objects[0]?.start.lon)

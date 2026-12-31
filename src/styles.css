@@ -358,35 +358,42 @@ section > button {
 }
 .mover {
   display: grid;
-  grid-template-columns: 1fr 64px 60px;
+  grid-template-columns: 1fr 56px 60px;
   gap: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .compass {
-  display: grid;
-  grid-template: ". N ." 32px "W . E" 32px ". S ." 32px / 1fr 1fr 1fr;
+  position: relative;
+  width: 116px;
+  height: 116px;
+  margin: auto;
+  border: 1px solid #46536e;
+  border-radius: 50%;
+  background: var(--field);
+}
+.compass > * {
+  position: absolute;
+  top: 50%;
+  left: 50%;
 }
 .compass button {
+  --angle: calc(var(--turn) + var(--bearing));
+  width: 32px;
+  height: 32px;
+  margin: -16px;
   padding: 0;
+  border-radius: 50%;
   font-weight: 600;
+  transform: rotate(var(--angle)) translateY(-38px) rotate(calc(-1 * var(--angle)));
 }
+/* The needle: its red half points to the north. */
 .compass i {
-  display: inline-block;
-  margin-left: 4px;
-  color: #93c5fd;
-  font-style: normal;
-}
-.N {
-  grid-area: N;
-}
-.W {
-  grid-area: W;
-}
-.E {
-  grid-area: E;
-}
-.S {
-  grid-area: S;
+  width: 8px;
+  height: 36px;
+  margin: -18px -4px;
+  background: linear-gradient(#f87171 50%, #9aa6c0 50%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  rotate: var(--turn);
 }
 .stack {
   display: flex;
@@ -395,6 +402,10 @@ section > button {
 }
 .stack button {
   flex: 1;
+}
+.stack small {
+  color: var(--weak);
+  text-align: center;
 }
 .stack.segments {
   gap: 0;

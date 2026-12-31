@@ -40,8 +40,8 @@ Press **Add object**, then search the list or select a category: people, animals
 and warships. Each type has its true size. Select it, then click in the scene. The pointer on a type shows its size, its
 usual speeds, its source and its estimates.
 
-The compass cross moves the object by the distance beside it. The arrow on each button shows where that direction
-points in the picture. The position buttons change the moment that you select, A or B.
+The compass moves the object by the distance beside it. It turns with the camera: the top of the dial is the direction
+in which the camera looks. The position buttons change the moment that you select, A or B.
 
 **Undo** (⌘Z or Ctrl+Z) takes back each saved change of the project. It does not take back a move of the camera on the
 screen.
