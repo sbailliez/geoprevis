@@ -79,6 +79,10 @@ export const ObjectDefinition = z.strictObject({
   sinkMps: Speed.optional(),
   /** Highest speed of a fall through air. Without it, a fall has no air resistance. */
   terminalMps: Speed.optional(),
+  /** Where the size and the speeds come from. */
+  source: z.string().max(500).optional(),
+  /** The values that have no source. */
+  estimates: z.string().max(200).optional(),
   shape: z.strictObject({ kind: z.literal("parts"), parts: z.array(Part).min(1).max(200) }),
 });
 

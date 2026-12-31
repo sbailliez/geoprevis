@@ -31,6 +31,12 @@ the credential. Google bills each load of the page as one root request.
 
 To use a local tileset, start with `open <folder> --tiles <folder with tileset.json>`.
 
+## Objects
+
+Search the list for a type: people, animals, cars, trucks, buses, civil and military aircraft, boats, ships and
+warships. Each type has its true size. Select it, then click in the scene. The pointer on a type shows its size, its
+usual speeds, its source and its estimates.
+
 ## Movement and gravity
 
 The panel on the picture compares each object with the usual speeds of its type, such as walk, jog or cruise. A line

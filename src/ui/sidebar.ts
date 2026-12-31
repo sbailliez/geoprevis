@@ -1,5 +1,5 @@
 import { normalizeDegrees } from "../core/angles.ts";
-import { allDefinitions, definitionFor } from "../core/catalog.ts";
+import { allDefinitions, definitionFor, describeType, searchDefinitions } from "../core/catalog.ts";
 import { aboveSeaLevelM, moveBy, seaLevelM } from "../core/geo.ts";
 import { CLIP_SECONDS, Id, LENSES_MM, type Placement } from "../core/model.ts";
 import { feetToMeters, metersToFeet } from "../core/units.ts";
@@ -162,7 +162,30 @@ function cameraPanel(root: HTMLElement, state: AppState): () => void {
 }
 
 function objectPanel(root: HTMLElement, state: AppState, surfaceHeight: SurfaceHeight): () => void {
-  const palette = h("div", { className: "row wrap" });
+  const palette = h("div", { className: "palette" });
+  const search = h("input", {
+    type: "search",
+    placeholder: "Find a type: bus, tanker, F-16…",
+    ariaLabel: "Find an object type",
+    oninput: () => drawPalette(),
+  });
+  const drawPalette = (): void => {
+    const groups = new Map<string, HTMLElement[]>();
+    for (const definition of searchDefinitions(allDefinitions(state.project).values(), search.value)) {
+      const { id, name, category } = definition;
+      const item = button(`+ ${name}`, describeType(definition), () =>
+        state.select({ placing: state.placing === id ? undefined : id }),
+      );
+      item.ariaPressed = `${state.placing === id}`;
+      item.disabled = !state.shot;
+      groups.set(category, [...(groups.get(category) ?? []), item]);
+    }
+    palette.replaceChildren(
+      ...(groups.size
+        ? [...groups].flatMap(([category, items]) => [h("h3", { textContent: category }), ...items])
+        : ["No type has this name"]),
+    );
+  };
   const list = h("ul", { className: "objects" });
   const slots = SLOTS.map(([slot, name]) => ({
     slot,
@@ -261,7 +284,7 @@ function objectPanel(root: HTMLElement, state: AppState, surfaceHeight: SurfaceH
       }),
     ),
   );
-  root.append(section("Objects", palette, list, editor));
+  root.append(section("Objects", search, palette, list, editor));
 
   let drawn = -1;
   return () => {
@@ -269,16 +292,7 @@ function objectPanel(root: HTMLElement, state: AppState, surfaceHeight: SurfaceH
     if (drawn !== state.version) {
       drawn = state.version;
       const definitions = allDefinitions(state.project);
-      palette.replaceChildren(
-        ...[...definitions.values()].map(({ id, name }) => {
-          const item = button(`+ ${name}`, "Then click in the scene", () =>
-            state.select({ placing: state.placing === id ? undefined : id }),
-          );
-          item.ariaPressed = `${state.placing === id}`;
-          item.disabled = !shot;
-          return item;
-        }),
-      );
+      drawPalette();
       list.replaceChildren(
         ...(shot?.objects ?? []).map((o) => {
           const { missing } = definitionFor(o, definitions);

@@ -99,7 +99,32 @@ ul {
   margin-bottom: 6px;
   overflow-y: auto;
 }
+.palette {
+  max-height: 24vh;
+  margin: 6px 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+h3 {
+  position: sticky;
+  top: 0;
+  padding: 4px 8px;
+  background: var(--panel);
+  color: var(--weak);
+  font-size: 11px;
+}
+input[type="search"] {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #0b0d12;
+  color: inherit;
+  font: inherit;
+}
 .shots button,
+.palette button,
 .objects button {
   display: flex;
   gap: 8px;
@@ -119,6 +144,7 @@ ul {
   white-space: nowrap;
 }
 .shots button[aria-current="true"],
+.palette button[aria-pressed="true"],
 .objects button[aria-current="true"] {
   background: #1d2b49;
   border-color: #3b82f6;

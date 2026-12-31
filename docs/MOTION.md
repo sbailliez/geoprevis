@@ -1,6 +1,7 @@
 # Movement and gravity
 
-The values are in `src/core/catalog.ts`. The formulas are in `src/core/motion.ts`.
+People, animals and the first vehicles are in `src/core/catalog.ts`. Trucks, buses, aircraft, boats and ships are in
+`src/core/catalogVehicles.ts`. The formulas are in `src/core/motion.ts`.
 
 ## Gravity
 
@@ -33,6 +34,19 @@ An estimate is a value for which this project has no source. Correct it when you
 | Boeing 737-800        | Approach 142 to 146 kt, size                                                                                  | All other speeds                     |
 | Canopy                | Forward 20 to 25 mph, descent 13 to 17 ft/s, small canopy 46 mph and 29 ft/s ([21], [22], skydiver forums)    | None                                 |
 
+## Trucks, buses, aircraft, boats and ships
+
+Each type in `src/core/catalogVehicles.ts` has a `source` for its size and an `estimates` text for the values with no
+source. The page shows both when the pointer is on the type.
+
+- The length of a helicopter is with turning rotors.
+- The height of a boat or a ship is above the water, and its origin is on the waterline. Most sources do not give this
+  height, so it is an estimate.
+- The limits between slow, cruise and maximum speed of a boat or a ship are estimates when the source gives only the
+  maximum speed. For a warship, the source often says "more than" its maximum speed.
+- The maximum Mach number of a jet is for high altitude. The catalog uses 295 m/s for Mach 1.
+- The shapes are boxes at the true size. They are not models of the real form.
+
 The AW139 body is 16.65 m long, the length with turning rotors. The fuselage is 13.53 m long ([19]). The value stays,
 because the imported shots use it.
 
@@ -52,9 +66,7 @@ because the imported shots use it.
 [14]: https://nyc.streetsblog.org/2024/07/08/midtown-traffic-slower-than-ever-after-hochuls-congestion-pricing-betrayal
 [15]: https://www.nyc.gov/office-of-the-mayor/news/493-14/mayor-de-blasio-signs-new-law-lowering-new-york-city-s-default-speed-limit-25-mph
 [16]: https://www.nyc.gov/html/dot/downloads/pdf/mobility-report-2018-print.pdf
-[17]: https://www.bairdmaritime.com/commercial-mariner/passenger-vessels/vessel-review-ssg-michael-h-ollis-first-of-three-new-4500-pax-ferries-for-staten-island-new-york
 [18]: https://helicopters.leonardo.com/products/aw139
 [19]: https://www.easa.europa.eu/en/downloads/7949/en
-[20]: https://www.aopa.org/go-fly/aircraft-and-ownership/aircraft-guide/aircraft/cessna-172
 [21]: https://www.dropzone.com/articles/general/the-skydiving-handbook-chapter-6-canopy-performance-r24/
 [22]: https://www.dropzone.com/forums/topic/272288-glide-ratio-and-airspeed-information/
