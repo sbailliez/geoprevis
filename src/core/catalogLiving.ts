@@ -1,6 +1,9 @@
 import { define, fromMph, range } from "./catalogVehicles.ts";
 import type { ObjectDefinition, Size } from "./model.ts";
-import { bird, box, quadruped, size, swimmer } from "./shapes.ts";
+import { bird, box, quadruped, swimmer } from "./shapes.ts";
+import { ABOVE_SEAT, figure, sitting, standing } from "./shapesPeople.ts";
+import { stroller, wheelchair } from "./shapesRoad.ts";
+import { shift, size } from "./solids.ts";
 
 const wiki = (page: string): string => `https://en.wikipedia.org/wiki/${page}`;
 const inch = (inches: number): number => inches * 0.0254;
@@ -44,7 +47,7 @@ const PEOPLE: ObjectDefinition[] = [
     tags: ["human", "actor"],
     sizeM: PERSON,
     speeds: ADULT_SPEEDS,
-    parts: [box(PERSON, "#00ffff")],
+    parts: figure(PERSON, "#00ffff"),
   }),
   person({
     id: "man",
@@ -54,7 +57,7 @@ const PEOPLE: ObjectDefinition[] = [
     speeds: ADULT_SPEEDS,
     source: `${CDC} (height), ${NCSU} (width)`,
     estimates: "depth of the body",
-    parts: [box(MAN, "#38bdf8")],
+    parts: figure(MAN, "#38bdf8"),
   }),
   person({
     id: "woman",
@@ -64,7 +67,7 @@ const PEOPLE: ObjectDefinition[] = [
     speeds: [...ADULT_SPEEDS.slice(0, 3), range("sprint of a top athlete", 8, 11)],
     source: `${CDC} (height), ${NCSU} (width)`,
     estimates: "depth of the body, sprint speed",
-    parts: [box(WOMAN, "#f0abfc")],
+    parts: figure(WOMAN, "#f0abfc"),
   }),
   person({
     id: "teenager",
@@ -79,7 +82,7 @@ const PEOPLE: ObjectDefinition[] = [
     ],
     source: "https://cdc.gov/nchs/pressroom/04news/americans.htm",
     estimates: "width, depth, run and sprint speeds, terminal speed",
-    parts: [box(TEENAGER, "#a78bfa")],
+    parts: figure(TEENAGER, "#a78bfa"),
   }),
   person({
     id: "child",
@@ -90,7 +93,7 @@ const PEOPLE: ObjectDefinition[] = [
     speeds: [range("walk", 0.5, 1.5), range("run", 1.5, 4), range("sprint", 4, 5.5)],
     source: "https://scienceinsights.org/how-tall-is-a-six-year-old-boys-girls-and-norms/",
     estimates: "width, depth, run and sprint speeds, terminal speed",
-    parts: [box(CHILD, "#fde047")],
+    parts: figure(CHILD, "#fde047"),
   }),
   person({
     id: "person-seated",
@@ -100,14 +103,11 @@ const PEOPLE: ObjectDefinition[] = [
     speeds: [range("walk", 0.8, 1.8)],
     source: NCSU,
     estimates: "the speed is for a person who walks",
-    parts: [
-      box(size(0.3, SEATED.width, inch(36.14)), "#38bdf8", {
-        y: -SEATED.length / 2 + 0.15,
-        bottom: inch(16.93),
-      }),
-      box(size(SEATED.length, SEATED.width * 0.8, 0.15), "#38bdf8", { bottom: inch(16.93) }),
-      box(size(0.15, SEATED.width * 0.8, inch(16.93)), "#38bdf8", { y: SEATED.length / 2 - 0.075 }),
-    ],
+    parts: sitting(
+      size(0.3, SEATED.width, (SEATED.height - inch(16.93)) / ABOVE_SEAT),
+      "#38bdf8",
+      inch(16.93),
+    ).map((part) => shift(part, 0, -0.16)),
   }),
   person({
     id: "wheelchair",
@@ -121,13 +121,7 @@ const PEOPLE: ObjectDefinition[] = [
     ],
     source: "https://archive.ada.gov/descript/reg3a/figA3ds.htm",
     estimates: "height, terminal speed",
-    parts: [
-      box(size(WHEELCHAIR.length * 0.75, WHEELCHAIR.width, inch(30)), "#64748b", {
-        y: -WHEELCHAIR.length * 0.125,
-      }),
-      box(size(0.3, 0.5, WHEELCHAIR.height - inch(19)), "#38bdf8", { y: -0.2, bottom: inch(19) }),
-      box(size(WHEELCHAIR.length * 0.3, 0.4, 0.3), "#38bdf8", { y: WHEELCHAIR.length * 0.35, bottom: 0.1 }),
-    ],
+    parts: wheelchair(WHEELCHAIR, inch(19)),
   }),
   person({
     id: "person-stroller",
@@ -139,8 +133,12 @@ const PEOPLE: ObjectDefinition[] = [
       "https://buybuybaby.bedbathandbeyond.com/Baby/Oxford-Aluminum-Stroller-with-Bassinet-and-Adjustable-Canopy-35.4-L-x-25.8-W-x-43.9-H/42844322/product.html",
     estimates: "distance between the person and the stroller, terminal speed",
     parts: [
-      box(WOMAN, "#f0abfc", { y: -0.75 + WOMAN.length / 2 }),
-      box(STROLLER, "#64748b", { y: 0.75 - STROLLER.length / 2 }),
+      ...figure(WOMAN, "#f0abfc", {
+        ...standing(WOMAN),
+        elbow: [0.05, WOMAN.height * 0.64],
+        hand: [0.36, STROLLER.height],
+      }).map((part) => shift(part, 0, -0.75 + WOMAN.length / 2)),
+      ...stroller(STROLLER, "#64748b").map((part) => shift(part, 0, 0.75 - STROLLER.length / 2)),
     ],
   }),
   person({
@@ -151,11 +149,13 @@ const PEOPLE: ObjectDefinition[] = [
     speeds: ADULT_SPEEDS.slice(0, 2),
     terminalMps: undefined,
     estimates: "size of the group: 5 persons wide, 2 rows",
-    parts: Array.from({ length: 10 }, (_, i) => {
+    parts: Array.from({ length: 10 }, (_, i) => i).flatMap((i) => {
       const row = i % 2;
       const body = [PERSON, MAN, WOMAN][i % 3] ?? PERSON;
       const y = row ? GROUP.length / 2 - PERSON.length / 2 : -GROUP.length / 2 + PERSON.length / 2;
-      return box(body, row ? "#38bdf8" : "#00ffff", { x: (Math.floor(i / 2) - 2) * 0.86, y });
+      return figure(body, row ? "#38bdf8" : "#00ffff").map((part) =>
+        shift(part, (Math.floor(i / 2) - 2) * 0.86, y),
+      );
     }),
   }),
 ];

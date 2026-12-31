@@ -1,18 +1,22 @@
 import { LIVING, PERSON } from "./catalogLiving.ts";
 import { CAR_SPEEDS, define, fromKnots, fromMph, range, VEHICLES } from "./catalogVehicles.ts";
-import type { ObjectDefinition, PlacedObject, Project, Size } from "./model.ts";
-import { block, box, size } from "./shapes.ts";
+import type { ObjectDefinition, Part, PlacedObject, Project, Size } from "./model.ts";
+import { box } from "./shapes.ts";
+import { helicopter } from "./shapesAir.ts";
+import { canopy } from "./shapesPeople.ts";
+import { bicycle, bus, CITY_BUS, car, motorcycle, SEDAN, SMALL_VAN } from "./shapesRoad.ts";
+import { size } from "./solids.ts";
 import { metersPerSecondToMph } from "./units.ts";
 
 // Each type has the source of its size, or docs/MOTION.md gives it.
 
-/** One block on the ground. */
 function moving(
   id: string,
   name: string,
   sizeM: Size,
   color: string,
-  extra: Partial<ObjectDefinition>,
+  draw: (sizeM: Size, color: string) => Part[],
+  extra: Partial<ObjectDefinition> = {},
 ): ObjectDefinition {
   const base = define({
     id,
@@ -21,24 +25,28 @@ function moving(
     sizeM,
     placement: "ground",
     speeds: CAR_SPEEDS,
-    parts: block(sizeM, color),
+    parts: draw(sizeM, color),
   });
   return { ...base, ...extra };
 }
 
 export const BUILT_IN_OBJECTS: ObjectDefinition[] = [
   ...LIVING,
-  moving("bicycle", "Bicycle with rider", size(1.75, 0.6, 1.75), "#34d399", {
+  moving("bicycle", "Bicycle with rider", size(1.75, 0.6, 1.75), "#34d399", bicycle, {
     speeds: [
       range("slow ride", 0, fromMph(8)),
       range("usual ride", fromMph(8), fromMph(15.4)),
       range("fast ride or e-bike", fromMph(15.4), fromMph(28)),
     ],
   }),
-  moving("motorcycle", "Motorcycle with rider", size(2.2, 0.8, 1.6), "#f87171", {}),
-  moving("sedan", "Car, sedan", size(4.92, 1.84, 1.445), "#60a5fa", { tags: ["car"] }),
-  moving("taxi", "New York taxi, NV200", size(4.73, 1.73, 1.89), "#facc15", { tags: ["car", "cab", "van"] }),
-  moving("bus", "City bus, 40 ft", size(12.5, 2.59, 3.2), "#3b82f6", {
+  moving("motorcycle", "Motorcycle with rider", size(2.2, 0.8, 1.6), "#f87171", motorcycle),
+  moving("sedan", "Car, sedan", size(4.92, 1.84, 1.445), "#60a5fa", (s, c) => car(s, c, SEDAN), {
+    tags: ["car"],
+  }),
+  moving("taxi", "New York taxi, NV200", size(4.73, 1.73, 1.89), "#facc15", (s, c) => car(s, c, SMALL_VAN), {
+    tags: ["car", "cab", "van"],
+  }),
+  moving("bus", "City bus, 40 ft", size(12.5, 2.59, 3.2), "#3b82f6", (s, c) => bus(s, c, CITY_BUS), {
     category: "buses",
     speeds: [
       range("average with stops", 0, fromMph(10)),
@@ -59,10 +67,14 @@ export const BUILT_IN_OBJECTS: ObjectDefinition[] = [
       range("maximum speed", fromKnots(165), fromKnots(167)),
     ],
     climbMps: 10.9,
-    parts: [
-      box(size(16.65, 2.7, 3.2), "#ffa500", { bottom: 0.4 }, 0.6),
-      { kind: "cylinder", radius: 6.9, height: 0.15, center: [0, 0, 4.8], color: "#ffff00", opacity: 0.28 },
-    ],
+    parts: helicopter(size(16.65, 13.8, 4.98), "#ffa500", {
+      rotorM: 13.8,
+      bodyM: 2.3,
+      gear: "wheels",
+      blades: 5,
+      nose: 0.76,
+      tailRotorSize: 0.27,
+    }),
   }),
   define({
     id: "canopy",
@@ -78,11 +90,7 @@ export const BUILT_IN_OBJECTS: ObjectDefinition[] = [
     ],
     sinkMps: 8.9,
     terminalMps: 5.1,
-    parts: [
-      box(PERSON, "#00ffff", {}, 0.8),
-      box(size(2.8, 7.92, 0.9), "#00ff00", { bottom: 6.25 }, 0.62),
-      { kind: "line", from: [0, 0, 1.83], to: [0, 0, 6.3], color: "#ffffff" },
-    ],
+    parts: canopy(size(2.8, 7.92, 7.15), PERSON),
   }),
   ...VEHICLES,
 ];

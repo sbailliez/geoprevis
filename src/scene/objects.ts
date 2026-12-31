@@ -1,24 +1,30 @@
 import {
   ArcType,
+  BoundingSphere,
   BoxGeometry,
   BoxOutlineGeometry,
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
+  ComponentDatatype,
   CylinderGeometry,
   CylinderOutlineGeometry,
-  type Geometry,
+  Geometry,
+  GeometryAttribute,
+  GeometryAttributes,
   GeometryInstance,
   HeadingPitchRoll,
   type Matrix4,
   PerInstanceColorAppearance,
   Primitive,
   type PrimitiveCollection,
+  PrimitiveType,
   SimplePolylineGeometry,
   Transforms,
 } from "cesium";
 import { toRadians } from "../core/angles.ts";
 import type { ObjectDefinition, Part, Placement } from "../core/model.ts";
+import { faceNormal, type Solid, sharpEdges } from "../core/solids.ts";
 
 export interface VisibleObject {
   key: string;
@@ -81,28 +87,27 @@ export function placementMatrix(place: Placement): Matrix4 {
 
 function makePrimitives({ definition, ghost }: VisibleObject): Primitive[] {
   const { parts } = definition.shape;
-  const solids = parts.flatMap((part) => solidInstance(part, ghost) ?? []);
-  const lines = parts.flatMap((part) => lineInstance(part, ghost) ?? []);
-  const primitives: Primitive[] = [];
-  if (solids.length) {
-    primitives.push(
-      new Primitive({
-        geometryInstances: solids,
-        appearance: new PerInstanceColorAppearance({ translucent: true, closed: true }),
-        asynchronous: false,
-      }),
-    );
-  }
-  if (lines.length) {
-    primitives.push(
-      new Primitive({
-        geometryInstances: lines,
-        appearance: new PerInstanceColorAppearance({ flat: true, translucent: true }),
-        asynchronous: false,
-      }),
-    );
-  }
-  return primitives;
+  // A solid that hides what is behind it must write its depth. A transparent one must not, and it comes last.
+  const isOpaque = (part: Part) => !ghost && part.kind !== "line" && part.opacity === 1;
+  const make = (geometryInstances: GeometryInstance[], options: { flat?: boolean; translucent: boolean }) =>
+    geometryInstances.length
+      ? [
+          new Primitive({
+            geometryInstances,
+            appearance: new PerInstanceColorAppearance({ closed: !options.flat, ...options }),
+            asynchronous: false,
+          }),
+        ]
+      : [];
+  const solids = (list: Part[]) => list.flatMap((part) => solidInstance(part, ghost) ?? []);
+  return [
+    ...make(solids(parts.filter(isOpaque)), { translucent: false }),
+    ...make(solids(parts.filter((part) => !isOpaque(part))), { translucent: true }),
+    ...make(
+      parts.flatMap((part) => lineInstance(part, ghost) ?? []),
+      { flat: true, translucent: true },
+    ),
+  ];
 }
 
 const color = (css: string, opacity: number, ghost: boolean) => ({
@@ -125,8 +130,61 @@ function moved(geometry: Geometry | undefined, center: readonly [number, number,
 const boxSize = (part: Extract<Part, { kind: "box" }>) =>
   new Cartesian3(part.size.width, part.size.length, part.size.height);
 
+const numbers = (componentsPerAttribute: number, values: Float64Array | Float32Array) =>
+  new GeometryAttribute({
+    componentDatatype: values instanceof Float64Array ? ComponentDatatype.DOUBLE : ComponentDatatype.FLOAT,
+    componentsPerAttribute,
+    values,
+  });
+
+/** Each face has its own points, so that its light is flat. */
+function solidGeometry({ points, faces }: Solid): Geometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  for (const face of faces) {
+    const normal = faceNormal(points, face);
+    if (!Math.hypot(...normal)) continue;
+    const first = positions.length / 3;
+    for (const i of face) {
+      positions.push(...(points[i] ?? []));
+      normals.push(...normal);
+    }
+    for (let i = 1; i + 1 < face.length; i++) indices.push(first, first + i, first + i + 1);
+  }
+  const attributes = new GeometryAttributes();
+  attributes.position = numbers(3, new Float64Array(positions));
+  attributes.normal = numbers(3, new Float32Array(normals));
+  return new Geometry({
+    attributes,
+    indices: new Uint16Array(indices),
+    primitiveType: PrimitiveType.TRIANGLES,
+    boundingSphere: BoundingSphere.fromVertices(positions),
+  });
+}
+
+function edgeGeometry(part: Solid): Geometry | null {
+  const indices = sharpEdges(part).flat();
+  if (!indices.length) return null;
+  const positions = part.points.flat();
+  const attributes = new GeometryAttributes();
+  attributes.position = numbers(3, new Float64Array(positions));
+  return new Geometry({
+    attributes,
+    indices: new Uint16Array(indices),
+    primitiveType: PrimitiveType.LINES,
+    boundingSphere: BoundingSphere.fromVertices(positions),
+  });
+}
+
 function solidInstance(part: Part, ghost: boolean): GeometryInstance | null {
   const vertexFormat = PerInstanceColorAppearance.VERTEX_FORMAT;
+  if (part.kind === "solid") {
+    return new GeometryInstance({
+      geometry: solidGeometry(part),
+      attributes: color(part.color, part.opacity, ghost),
+    });
+  }
   if (part.kind === "box") {
     return new GeometryInstance({
       geometry: moved(
@@ -155,7 +213,11 @@ function solidInstance(part: Part, ghost: boolean): GeometryInstance | null {
   return null;
 }
 
-function lineInstance(part: Part, ghost: boolean): GeometryInstance {
+function lineInstance(part: Part, ghost: boolean): GeometryInstance | null {
+  if (part.kind === "solid") {
+    const geometry = edgeGeometry(part);
+    return geometry && new GeometryInstance({ geometry, attributes: color("#0f172a", 0.55, ghost) });
+  }
   if (part.kind === "box") {
     return new GeometryInstance({
       geometry: moved(

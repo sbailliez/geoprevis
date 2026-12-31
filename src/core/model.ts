@@ -51,6 +51,21 @@ export const Part = z.discriminatedUnion("kind", [
     color: Color,
     opacity: Finite.min(0).max(1).default(0.7),
   }),
+  /** A closed solid. Each face is a convex list of point numbers, counterclockwise when you look from outside. */
+  z
+    .strictObject({
+      kind: z.literal("solid"),
+      points: z.array(Offset).min(4).max(1000),
+      faces: z
+        .array(z.array(z.int().min(0)).min(3))
+        .min(4)
+        .max(1000),
+      color: Color,
+      opacity: Finite.min(0).max(1).default(1),
+    })
+    .refine((part) => part.faces.every((face) => face.every((i) => i < part.points.length)), {
+      message: "A face uses a point that does not exist",
+    }),
   z.strictObject({ kind: z.literal("line"), from: Offset, to: Offset, color: Color }),
 ]);
 

@@ -228,7 +228,7 @@ export class Scene {
         },
       });
     };
-    const label = (at: GeoPoint, text: string, css: string): void => {
+    const label = (at: GeoPoint, text: string, css: string, offset = -14): void => {
       entities.add({
         position: position(at),
         point: { pixelSize: 7, color: Color.fromCssColorString(css) },
@@ -236,7 +236,7 @@ export class Scene {
           text,
           font: "11px ui-monospace, Menlo, monospace",
           fillColor: Color.fromCssColorString(css),
-          pixelOffset: new Cartesian2(0, -14),
+          pixelOffset: new Cartesian2(0, offset),
           showBackground: true,
           backgroundColor: Color.BLACK.withAlpha(0.55),
         },
@@ -253,8 +253,9 @@ export class Scene {
         if (!object.end) continue;
         path(object.start, object.end, "#a3e635", false);
         if (current) {
-          label(object.start, `${object.label} A`, "#a3e635");
-          label(object.end, `${object.label} B`, "#fde047");
+          // An object stands above its point, so its label is below.
+          label(object.start, `${object.label} A`, "#a3e635", 16);
+          label(object.end, `${object.label} B`, "#fde047", 16);
         }
       }
     }

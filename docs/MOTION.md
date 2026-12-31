@@ -1,6 +1,6 @@
 # Movement and gravity
 
-People and animals are in `src/core/catalogLiving.ts`. The first vehicles are in `src/core/catalog.ts`. Trucks, buses, aircraft, boats and ships are in
+People and animals are in `src/core/catalogLiving.ts`. The first vehicles are in `src/core/catalog.ts`. Trucks, buses, trains, aircraft, boats and ships are in
 `src/core/catalogVehicles.ts`. The formulas are in `src/core/motion.ts`.
 
 ## Gravity
@@ -47,21 +47,22 @@ table above describes.
 - Speeds from other sources than the size: wheelchair ([24], [25]), rat and squirrel ([26], [27]), gull ([28]), deer
   ([29], [30]), cow ([31], [32]).
 
-## Trucks, buses, aircraft, boats and ships
+## Trucks, buses, trains, aircraft, boats and ships
 
 Each type in `src/core/catalogVehicles.ts` has a `source` for its size and an `estimates` text for the values with no
 source. The page shows both when the pointer is on the type.
 
-- The length of a helicopter is with turning rotors.
+- The length of a helicopter is with turning rotors. The mast is in front of the center of that length.
+- The length of a train is with all its cars. A train is one straight object.
 - The height of a boat or a ship is above the water, and its origin is on the waterline. Most sources do not give this
   height, so it is an estimate.
 - The limits between slow, cruise and maximum speed of a boat or a ship are estimates when the source gives only the
   maximum speed. For a warship, the source often says "more than" its maximum speed.
 - The maximum Mach number of a jet is for high altitude. The catalog uses 295 m/s for Mach 1.
-- The shapes are boxes at the true size. They are not models of the real form.
+- The shapes have the true length, width and height. Their details are approximate, and an animal is made of boxes.
 
-The AW139 body is 16.65 m long, the length with turning rotors. The fuselage is 13.53 m long ([19]). The value stays,
-because the imported shots use it.
+The AW139 is 16.65 m long with turning rotors. The drawn fuselage is approximately 13.3 m long, and the real one is
+13.53 m ([19]).
 
 [1]: https://getfitcraft.com/blog/how-fast-can-a-human-run
 [2]: https://scienceinsights.org/how-fast-is-the-average-human-walking-running-speeds/

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN_OBJECTS, describeType, searchDefinitions } from "../../src/core/catalog.ts";
 import type { ObjectDefinition, Part } from "../../src/core/model.ts";
+import { faceNormal } from "../../src/core/solids.ts";
 
 const find = (query: string) => searchDefinitions(BUILT_IN_OBJECTS, query).map((d) => d.id);
 
@@ -11,6 +12,11 @@ function extent(part: Part): [number, number][] {
       Math.min(part.from[i] ?? 0, part.to[i] ?? 0),
       Math.max(part.from[i] ?? 0, part.to[i] ?? 0),
     ]);
+  if (part.kind === "solid")
+    return [0, 1, 2].map((i) => {
+      const values = part.points.map((p) => p[i] ?? 0);
+      return [Math.min(...values), Math.max(...values)];
+    });
   const half =
     part.kind === "box"
       ? [part.size.width / 2, part.size.length / 2, part.size.height / 2]
@@ -44,6 +50,23 @@ describe("catalog", () => {
     expect(Math.min(...definition.shape.parts.map((p) => extent(p)[2]?.[0] ?? 0))).toBeGreaterThanOrEqual(
       -0.001,
     );
+  });
+  it("draws closed solids with convex faces that look to the outside", () => {
+    for (const { id, shape } of BUILT_IN_OBJECTS)
+      shape.parts.forEach((part, number) => {
+        if (part.kind !== "solid") return;
+        const { points, faces } = part;
+        const edges = new Set(faces.flatMap((f) => f.map((a, i) => `${a} ${f[(i + 1) % f.length]}`)));
+        const open = [...edges].filter((edge) => !edges.has(edge.split(" ").reverse().join(" ")));
+        const hollow = faces.filter((face) => {
+          const n = faceNormal(points, face);
+          return face.slice(2).some((_, i) => {
+            const t = faceNormal(points, [face[0] ?? 0, face[i + 1] ?? 0, face[i + 2] ?? 0]);
+            return n[0] * t[0] + n[1] * t[1] + n[2] * t[2] < -0.2;
+          });
+        });
+        expect({ id, number, open, hollow }).toEqual({ id, number, open: [], hollow: [] });
+      });
   });
   it("finds types by name, category and tag", () => {
     expect(find("F-16")).toEqual(["f-16"]);
