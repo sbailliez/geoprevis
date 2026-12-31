@@ -28,10 +28,7 @@ An estimate is a value for which this project has no source. Correct it when you
 | Bicycle               | Adults 8 to 12 mph ([12]), mean on a separate path 15.4 mph, class 3 e-bike 28 mph ([13])                     | Size with rider                      |
 | Car, taxi, motorcycle | Midtown traffic 4.6 to 6.8 mph ([14]). City limit 25 mph ([15]). Sizes of the Camry and the NV200             | 75 mph limit, size of the motorcycle |
 | Bus                   | City average 4 to 10 mph ([16]). Size of a 40 ft Xcelsior                                                     | 65 mph limit                         |
-| Ferry                 | Cruise 16.3 kt, maximum 17 kt, length 97.5 m ([17])                                                           | Height                               |
 | AW139                 | Cruise 165 kt ([18]), limit 167 kt ([19]), climb 10.9 m/s                                                     | 60 kt limit of an approach           |
-| Cessna 172            | Stall 40 kt, cruise 124 kt, maximum 126 kt ([20])                                                             | 75 kt limit of an approach           |
-| Boeing 737-800        | Approach 142 to 146 kt, size                                                                                  | All other speeds                     |
 | Canopy                | Forward 20 to 25 mph, descent 13 to 17 ft/s, small canopy 46 mph and 29 ft/s ([21], [22], skydiver forums)    | None                                 |
 
 ## Trucks, buses, aircraft, boats and ships
