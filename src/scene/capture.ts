@@ -108,7 +108,7 @@ export async function captureWith(
     if (tileset) {
       // Cesium divides the error by the pixel ratio. Without this correction, the detail depends on the screen.
       tileset.maximumScreenSpaceError = CAPTURE_ERROR / ratio;
-      tileset.cacheBytes = CACHE_BYTES;
+      tileset.cacheBytes = Math.max(tileset.cacheBytes, CACHE_BYTES);
     }
     await work(camera);
   } finally {

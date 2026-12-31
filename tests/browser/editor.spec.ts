@@ -117,13 +117,16 @@ test("shows a conflict when the file changed", async ({ editor, store }) => {
 });
 
 test("exports complete images and the data, then shows the view again", async ({ editor, store }) => {
+  // Without a graphics card, each picture of the export size takes some seconds.
+  const limit = { timeout: process.env.CI || process.env.SOFTWARE_GL ? 200_000 : 10_000 };
+  test.setTimeout(3 * limit.timeout);
   await editor.locator(".shots button", { hasText: "1B" }).click();
   await placeOnGround(editor, "Person, 6 ft");
   await saved(editor, store);
   const canvas = editor.locator("#frame canvas");
   const before = await canvas.boundingBox();
   await press(editor, "Export shot");
-  await expect(editor.locator(".result")).toContainText("5 files saved");
+  await expect(editor.locator(".result")).toContainText("5 files saved", limit);
   const dir = join(store.dir, "exports");
   expect((await readdir(dir)).sort()).toEqual([
     "1B_end_guide.jpg",
@@ -182,7 +185,7 @@ test("exports complete images and the data, then shows the view again", async ({
   // An export immediately after a click on a shot must not stop the camera on its way.
   await editor.locator(".shots button", { hasText: "1A" }).click();
   await press(editor, "Export shot");
-  await expect(editor.locator(".result")).toContainText("2 files saved");
+  await expect(editor.locator(".result")).toContainText("2 files saved", limit);
   await expect(editor.locator(".readout")).toContainText("1A · 24 mm");
   await expect(editor.locator(".readout")).not.toContainText("not the saved camera");
 });

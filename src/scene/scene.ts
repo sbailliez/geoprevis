@@ -27,6 +27,9 @@ import { ObjectRenderer, type VisibleObject } from "./objects.ts";
 const DETAIL_ERROR: Record<Detail, number> = { draft: 16, medium: 8, fine: 4 };
 const MAX_PIXEL_RATIO = 1.5;
 const GIBIBYTE = 1024 ** 3;
+/** One place uses 0.4 to 0.5 GiB. Below the limit, a return to an earlier place loads nothing. */
+const TILE_MEMORY =
+  ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 8 ? 3 * GIBIBYTE : GIBIBYTE;
 
 export interface TileStatus {
   ready: boolean;
@@ -97,7 +100,7 @@ export class Scene {
         // These 2 options lower the detail far from the camera and at the edges of the frame.
         dynamicScreenSpaceError: false,
         foveatedScreenSpaceError: false,
-        cacheBytes: GIBIBYTE,
+        cacheBytes: TILE_MEMORY,
         maximumCacheOverflowBytes: GIBIBYTE / 2,
       });
       this.viewer.scene.primitives.add(tileset);

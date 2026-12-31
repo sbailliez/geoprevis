@@ -139,7 +139,7 @@ async function route(req: IncomingMessage, res: ServerResponse, options: AppOpti
     return;
   }
   if (path.startsWith(GOOGLE_TILES_PATH)) {
-    await google.handle(url, res);
+    await google.handle(url, res, req.headers["if-none-match"]);
     return;
   }
   if (path.startsWith("/cesium/") && (await sendFile(options.cesiumDir, path.slice(8), res))) return;

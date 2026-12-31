@@ -177,3 +177,37 @@ describe("export", () => {
     expect((await send("/api/export/1A_shot.json", { method: "PUT", headers, body: "{}" })).status).toBe(403);
   });
 });
+
+describe("root file cache", () => {
+  const root = (tag?: string) =>
+    send("/v1/3dtiles/root.json", { headers: tag ? { "if-none-match": tag } : {} });
+  const sentTag = () => new Headers(upstream.mock.lastCall?.[1]?.headers).get("if-none-match");
+  afterEach(() => vi.useRealTimers());
+
+  it("asks Google if the session is still correct, then lets the browser use its copy", async () => {
+    upstream.mockImplementation(async (_url, init) =>
+      new Headers(init?.headers).get("if-none-match") === '"g1"'
+        ? new Response(null, { status: 304, headers: { etag: '"g1"' } })
+        : new Response("root", { headers: { etag: '"g1"' } }),
+    );
+    const first = await root();
+    const again = await root(first.headers.etag);
+    expect([first.status, first.body, again.status, again.body]).toEqual([200, "root", 304, ""]);
+    // The time of the first answer stays in the tag. Thus the session does not get older than the limit.
+    expect(again.headers.etag).toBe(first.headers.etag);
+  });
+
+  it("gets a new session after 2 hours", async () => {
+    upstream.mockImplementation(async () => new Response("root", { headers: { etag: '"g1"' } }));
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_000_000_000_000 });
+    const { etag } = (await root()).headers;
+    vi.setSystemTime(1_000_000_000_000 + 119 * 60_000);
+    await root(etag);
+    expect(sentTag()).toBe('"g1"');
+    vi.setSystemTime(1_000_000_000_000 + 121 * 60_000);
+    await root(etag);
+    expect(sentTag()).toBeNull();
+    await root('"g1"');
+    expect(sentTag()).toBeNull();
+  });
+});

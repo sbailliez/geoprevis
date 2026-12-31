@@ -7,6 +7,9 @@ import type { Config } from "./config.ts";
 
 const ORIGIN = "https://tile.googleapis.com";
 export const GOOGLE_TILES_PATH = "/v1/3dtiles/";
+const ROOT_PATH = `${GOOGLE_TILES_PATH}root.json`;
+/** Google accepts tile requests for at least 3 hours after a root request. A page then has at least 1 hour. */
+const ROOT_REUSE_MS = 2 * 60 * 60 * 1000;
 const TOKEN_LIFETIME_MS = 10 * 60 * 1000;
 const FORWARDED_HEADERS = ["content-type", "cache-control", "expires", "etag", "last-modified"];
 
@@ -19,6 +22,23 @@ const gcloudToken: TokenSource = async () => {
   if (!token) throw new Error("gcloud gave an empty token");
   return token;
 };
+
+/**
+ * The root file contains a session, and each tile address contains that session. If the browser keeps the root file,
+ * its cache also finds the tiles after a reload. The tag that the browser gets is the tag of Google plus the time of
+ * the root file, so a file with an old session is not used again.
+ */
+const rootTag = (tag: string, issuedAt: number): string =>
+  `"${issuedAt}:${Buffer.from(tag).toString("hex")}"`;
+
+function readRootTag(value: string | undefined): { tag: string; issuedAt: number } | null {
+  const match = /^(?:W\/)?"(\d+):([0-9a-f]+)"$/.exec(value ?? "");
+  if (!match?.[1] || !match[2]) return null;
+  const issuedAt = Number(match[1]);
+  const age = Date.now() - issuedAt;
+  if (age < 0 || age > ROOT_REUSE_MS) return null;
+  return { tag: Buffer.from(match[2], "hex").toString(), issuedAt };
+}
 
 export class CredentialError extends Error {}
 
@@ -37,15 +57,22 @@ export class GoogleTiles {
     this.fetcher = fetcher;
   }
 
-  async handle(url: URL, res: ServerResponse): Promise<void> {
+  async handle(url: URL, res: ServerResponse, ifNoneMatch?: string): Promise<void> {
+    const isRoot = url.pathname === ROOT_PATH;
+    const known = isRoot ? readRootTag(ifNoneMatch) : null;
+    const tag = isRoot ? known?.tag : ifNoneMatch;
     const abort = new AbortController();
     res.on("close", () => abort.abort());
     try {
-      const upstream = await this.request(url, abort.signal);
+      const upstream = await this.request(url, abort.signal, tag);
       const headers: Record<string, string> = {};
       for (const name of FORWARDED_HEADERS) {
         const value = upstream.headers.get(name);
         if (value) headers[name] = value;
+      }
+      if (isRoot && headers.etag) {
+        const issuedAt = upstream.status === 304 && known ? known.issuedAt : Date.now();
+        headers.etag = rootTag(headers.etag, issuedAt);
       }
       res.writeHead(upstream.status, headers);
       if (!upstream.body) res.end();
@@ -65,11 +92,12 @@ export class GoogleTiles {
     }
   }
 
-  private async request(url: URL, signal: AbortSignal): Promise<Response> {
-    if (url.pathname === `${GOOGLE_TILES_PATH}root.json`) this.rootRequests += 1;
+  private async request(url: URL, signal: AbortSignal, tag: string | undefined): Promise<Response> {
+    if (url.pathname === ROOT_PATH) this.rootRequests += 1;
     for (let attempt = 0; ; attempt += 1) {
       const last = attempt === 2;
       const { target, headers, token } = await this.authorize(url);
+      if (tag) headers["if-none-match"] = tag;
       let response: Response;
       try {
         response = await this.fetcher(target, {

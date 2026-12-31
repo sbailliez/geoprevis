@@ -29,6 +29,9 @@ The city comes from Google Photorealistic 3D Tiles. Use one of these:
 You can also put `googleApiKey` or `googleCloudProject` in `~/.config/geoprevis/config.json`. The browser never gets
 the credential. Google bills each load of the page as one root request.
 
+The page keeps up to 3 GB of tiles in memory. After a reload in the first 2 hours of a Google session, the tiles come
+from the cache of the browser.
+
 To use a local tileset, start with `open <folder> --tiles <folder with tileset.json>`.
 
 ## Objects
