@@ -51,6 +51,14 @@ describe("catalog", () => {
     expect(find("tanker oil")).toEqual(["tanker-ulcc", "tanker"]);
     expect(find("no such thing")).toEqual([]);
   });
+  it("gives a believable terminal speed to each animal that can fall", () => {
+    const speed = (id: string) => BUILT_IN_OBJECTS.find((d) => d.id === id)?.terminalMps ?? 0;
+    expect(speed("rat")).toBeLessThan(speed("cat"));
+    expect(speed("cat")).toBeLessThan(speed("dog"));
+    expect(speed("dog")).toBeLessThan(speed("horse"));
+    expect(speed("elephant")).toBeLessThan(120);
+    expect(speed("hawk")).toBe(0);
+  });
   it("tells the source and the estimates", () => {
     const [frigate] = searchDefinitions(BUILT_IN_OBJECTS, "perry");
     expect(frigate && describeType(frigate)).toMatch(

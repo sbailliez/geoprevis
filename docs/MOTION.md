@@ -1,6 +1,6 @@
 # Movement and gravity
 
-People, animals and the first vehicles are in `src/core/catalog.ts`. Trucks, buses, aircraft, boats and ships are in
+People and animals are in `src/core/catalogLiving.ts`. The first vehicles are in `src/core/catalog.ts`. Trucks, buses, aircraft, boats and ships are in
 `src/core/catalogVehicles.ts`. The formulas are in `src/core/motion.ts`.
 
 ## Gravity
@@ -22,14 +22,30 @@ An estimate is a value for which this project has no source. Correct it when you
 | --------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | Person                | Usual walk 1.3 m/s and jog 4 to 8 mph ([1], [2]). Highest sprint 12.42 m/s ([3]). Terminal speed 55 m/s ([4]) | Limits between the ranges            |
 | Dog                   | Walk 0.9 to 1.2 m/s, trot 1.8 to 2.6 m/s, tests up to 10 m/s ([5], [6])                                       | Limits between the ranges, size      |
-| Cat                   | Change from walk to trot at 1 m/s ([7]). Short run 30 mph ([8], a pet website)                                | Trot, size                           |
+| Cat                   | Change from walk to trot at 1 m/s ([7]). Short run 30 mph ([8], a pet website)                                | Trot, width                          |
 | Horse                 | Walk 3.5 to 5 mph, canter 10 to 17 mph, gallop 25 to 30 mph, race 55 mph ([9])                                | Limit between trot and canter, size  |
-| Pigeon                | Flight 40 to 60 mph, record 94.3 mph ([10], [11])                                                             | Size                                 |
+| Pigeon                | Flight 40 to 60 mph, record 94.3 mph ([10], [11])                                                             | Height                               |
 | Bicycle               | Adults 8 to 12 mph ([12]), mean on a separate path 15.4 mph, class 3 e-bike 28 mph ([13])                     | Size with rider                      |
 | Car, taxi, motorcycle | Midtown traffic 4.6 to 6.8 mph ([14]). City limit 25 mph ([15]). Sizes of the Camry and the NV200             | 75 mph limit, size of the motorcycle |
 | Bus                   | City average 4 to 10 mph ([16]). Size of a 40 ft Xcelsior                                                     | 65 mph limit                         |
 | AW139                 | Cruise 165 kt ([18]), limit 167 kt ([19]), climb 10.9 m/s                                                     | 60 kt limit of an approach           |
 | Canopy                | Forward 20 to 25 mph, descent 13 to 17 ft/s, small canopy 46 mph and 29 ft/s ([21], [22], skydiver forums)    | None                                 |
+
+## People and animals
+
+Each type in `src/core/catalogLiving.ts` has its `source` and its `estimates`, except the first person type, which the
+table above describes.
+
+- The length of an animal is without its tail. The width of a bird is its wingspan. The width of a sea animal is with
+  its fins.
+- The height of a 4-leg animal is the height of its shoulder. For the small dog, the deer and the giraffe, it is the
+  height of the head. For the police horse, it is the height of the rider.
+- The terminal speed is 55 m/s for an adult, 60 mph for a cat and 30 mph for a squirrel ([4], [23]). For the other
+  4-leg animals, the catalog calculates it from the mass: `√(2·m·g / (ρ·A))`, where `A` is length × width and `ρ` is
+  1.225 kg/m³. The masses are typical values.
+- Birds, sea animals and the group of people have no terminal speed.
+- Speeds from other sources than the size: wheelchair ([24], [25]), rat and squirrel ([26], [27]), gull ([28]), deer
+  ([29], [30]), cow ([31], [32]).
 
 ## Trucks, buses, aircraft, boats and ships
 
@@ -67,3 +83,13 @@ because the imported shots use it.
 [19]: https://www.easa.europa.eu/en/downloads/7949/en
 [21]: https://www.dropzone.com/articles/general/the-skydiving-handbook-chapter-6-canopy-performance-r24/
 [22]: https://www.dropzone.com/forums/topic/272288-glide-ratio-and-airspeed-information/
+[23]: https://popsci.com/science/can-squirrels-survive-any-fall
+[24]: https://scireproject.com/evidence/wheeled-mobility-and-seating-equipment/manual-wheelchairs/wheelchair-use/wheelchair-usage/
+[25]: https://quantumrehab.com/resources/consumer-article-how-fast-do-motorized-wheelchairs-go.asp
+[26]: https://privateexterminator.com/rats/running-speed
+[27]: https://a-z-animals.com/blog/how-fast-are-squirrels-top-speed-and-how-it-compares-to-other-rodents/
+[28]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3730693
+[29]: https://deer.psu.edu/run-forest-run
+[30]: https://www.fieldandstream.com/stories/how-fast-can-a-deer-run
+[31]: https://mro.massey.ac.nz/bitstream/handle/10179/5490/02_whole.pdf
+[32]: https://www.countryfile.com/farm-animals/how-fast-does-a-cow-run

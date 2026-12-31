@@ -7,7 +7,7 @@
 - `heightM` is above the WGS84 ellipsoid, not above sea level. Use `seaLevelM` to convert.
 - Object axes: x = right, y = front, z = up. The origin is the ground point below the object. Yaw is a compass direction.
 - `sampleHeight` of Cesium ignores only the exact objects in its list. It does not look into a collection.
-- A new vehicle, aircraft or ship goes in `src/core/catalogVehicles.ts`. Set `source`, and list each value without a source in `estimates`.
+- A new person or animal goes in `src/core/catalogLiving.ts`. A new vehicle, aircraft or ship goes in `src/core/catalogVehicles.ts`. Set `source`, and list each value without a source in `estimates`.
 - Node runs the TypeScript files directly. Use only syntax that Node can erase: no enum, no parameter properties.
 - Do not add credentials, film data, or the ID of a Google Cloud project to this repository.
 - Before a commit, run `npm run check` and `npm run test:browser`.

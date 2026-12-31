@@ -1,11 +1,10 @@
+import { LIVING, PERSON } from "./catalogLiving.ts";
 import { CAR_SPEEDS, define, fromKnots, fromMph, range, VEHICLES } from "./catalogVehicles.ts";
 import type { ObjectDefinition, PlacedObject, Project, Size } from "./model.ts";
 import { block, box, size } from "./shapes.ts";
 import { metersPerSecondToMph } from "./units.ts";
 
 // Each type has the source of its size, or docs/MOTION.md gives it.
-const PERSON = size(0.35, 0.55, 1.83);
-const PERSON_TERMINAL_MPS = 55;
 
 /** One block on the ground. */
 function moving(
@@ -28,49 +27,7 @@ function moving(
 }
 
 export const BUILT_IN_OBJECTS: ObjectDefinition[] = [
-  define({
-    id: "human",
-    name: "Person, 6 ft",
-    category: "people",
-    tags: ["human", "actor"],
-    sizeM: PERSON,
-    placement: "ground",
-    speeds: [
-      range("walk", 0.8, 1.8),
-      range("jog", 1.8, fromMph(8)),
-      range("fast run", fromMph(8), 8),
-      range("sprint of a top athlete", 8, 12.42),
-    ],
-    terminalMps: PERSON_TERMINAL_MPS,
-    parts: [box(PERSON, "#00ffff")],
-  }),
-  moving("dog", "Dog, large", size(0.9, 0.3, 0.65), "#d6a15c", {
-    category: "animals",
-    speeds: [range("walk", 0.4, 1.8), range("trot", 1.8, 3), range("run", 3, 10)],
-  }),
-  moving("cat", "Cat", size(0.46, 0.15, 0.25), "#c08457", {
-    category: "animals",
-    speeds: [range("walk", 0.2, 1), range("trot", 1, 3), range("run", 3, fromMph(30))],
-  }),
-  moving("horse", "Horse", size(2.4, 0.6, 1.65), "#8b5e3c", {
-    category: "animals",
-    speeds: [
-      range("walk", 0.8, fromMph(5)),
-      range("trot", fromMph(5), fromMph(10)),
-      range("canter", fromMph(10), fromMph(17)),
-      range("gallop", fromMph(17), fromMph(30)),
-      range("race sprint", fromMph(30), fromMph(55)),
-    ],
-  }),
-  moving("pigeon", "Pigeon", size(0.33, 0.65, 0.12), "#94a3b8", {
-    category: "animals",
-    placement: "any",
-    speeds: [
-      range("walk, start or landing", 0, fromMph(40)),
-      range("usual flight", fromMph(40), fromMph(60)),
-      range("racing pigeon", fromMph(60), fromMph(94.3)),
-    ],
-  }),
+  ...LIVING,
   moving("bicycle", "Bicycle with rider", size(1.75, 0.6, 1.75), "#34d399", {
     speeds: [
       range("slow ride", 0, fromMph(8)),
