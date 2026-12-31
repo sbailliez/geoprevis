@@ -8,7 +8,10 @@ const HALF_GROUND_M = 500;
 
 type Box = [east: number, north: number, up: number, width: number, depth: number, height: number];
 
-/** Writes a tileset with one GLB file: a ground plate and a tower. */
+/**
+ * Writes a tileset with a ground plate and a tower. Its coarse tile is a plate that is 30 m too high. The empty
+ * tiles in a linked tileset stop Cesium at the coarse tile when the build does not repair it.
+ */
 export async function writeCity(dir: string): Promise<void> {
   const boxes: Box[] = [
     [0, 0, -5, HALF_GROUND_M * 2, HALF_GROUND_M * 2, 5],
@@ -16,19 +19,38 @@ export async function writeCity(dir: string): Promise<void> {
   ];
   const { east, north, up } = localFrame(CITY);
   const origin = toEarthCentered(CITY);
+  const boundingVolume = { box: [0, 0, 50, HALF_GROUND_M, 0, 0, 0, HALF_GROUND_M, 0, 0, 0, 60] };
+  const fine = { boundingVolume, geometricError: 0, content: { uri: "city.glb" } };
   const tileset = {
     asset: { version: "1.1" },
     geometricError: 500,
     root: {
       transform: [...east, 0, ...north, 0, ...up, 0, ...origin, 1],
-      boundingVolume: { box: [0, 0, 50, HALF_GROUND_M, 0, 0, 0, HALF_GROUND_M, 0, 0, 0, 60] },
-      geometricError: 0,
+      boundingVolume,
+      geometricError: 500,
       refine: "REPLACE",
-      content: { uri: "city.glb" },
+      content: { uri: "coarse.glb" },
+      children: [fine, { boundingVolume, geometricError: 500, content: { uri: "empty.json" } }],
     },
   };
   await writeFile(join(dir, "city.glb"), makeGlb(boxes));
+  const plate = HALF_GROUND_M * 2;
+  await writeFile(join(dir, "coarse.glb"), makeGlb([[0, 0, 25, plate, plate, 5]]));
   await writeFile(join(dir, "tileset.json"), JSON.stringify(tileset));
+  const empty = {
+    asset: { version: "1.1" },
+    geometricError: 500,
+    root: {
+      boundingVolume,
+      geometricError: 500,
+      refine: "REPLACE",
+      children: [
+        { boundingVolume, geometricError: 0 },
+        { boundingVolume, geometricError: 0.001, children: [fine] },
+      ],
+    },
+  };
+  await writeFile(join(dir, "empty.json"), JSON.stringify(empty));
 }
 
 function makeGlb(boxes: Box[]): Buffer {

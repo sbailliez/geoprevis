@@ -88,6 +88,9 @@ export class Scene {
       const tileset = await Cesium3DTileset.fromUrl(url, {
         showCreditsOnScreen: true,
         maximumScreenSpaceError: DETAIL_ERROR[this.state.detail],
+        // These 2 options lower the detail far from the camera and at the edges of the frame.
+        dynamicScreenSpaceError: false,
+        foveatedScreenSpaceError: false,
         cacheBytes: GIBIBYTE,
         maximumCacheOverflowBytes: GIBIBYTE / 2,
       });

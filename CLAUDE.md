@@ -11,3 +11,4 @@
 - Node runs the TypeScript files directly. Use only syntax that Node can erase: no enum, no parameter properties.
 - Do not add credentials, film data, or the ID of a Google Cloud project to this repository.
 - Before a commit, run `npm run check` and `npm run test:browser`.
+- `vite.config.ts` repairs a fault of Cesium with empty tiles. After an update of Cesium, the build stops if the repaired code changed. Run the browser tests: the test city contains the fault.
