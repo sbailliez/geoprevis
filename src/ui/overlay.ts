@@ -1,7 +1,6 @@
-import { cameraAt, projectObject } from "../core/camera.ts";
+import { cameraAt, projectObject, sameView } from "../core/camera.ts";
 import { allDefinitions, definitionFor } from "../core/catalog.ts";
 import { aboveSeaLevelM, distanceM, type GeoPoint } from "../core/geo.ts";
-import type { CameraKey } from "../core/model.ts";
 import { describeMotion, describeSupport, placementAt } from "../core/motion.ts";
 import { metersPerSecondToMph, metersToFeet } from "../core/units.ts";
 import type { Scene } from "../scene/scene.ts";
@@ -11,11 +10,6 @@ import { button, h } from "./dom.ts";
 const FAST_CAMERA_MPH = 80;
 const STILL_M = 0.05;
 const signed = (value: number): string => `${value >= 0 ? "+" : ""}${value.toFixed(0)}`;
-
-const sameView = (a: CameraKey, b: CameraKey): boolean =>
-  (["lat", "lon", "heightM", "heading", "pitch", "lensMm"] as const).every(
-    (key) => Math.abs(a[key] - b[key]) < 1e-7,
-  );
 
 export function readout(state: AppState, surfaceHeight: Scene["surfaceHeight"]): string[] {
   const { shot, view, t } = state;
@@ -84,8 +78,7 @@ export function buildOverlay(stage: HTMLElement, state: AppState, scene: Scene):
     tileText.textContent =
       tiles.error ||
       (tiles.ready ? "City loaded" : `City loads… ${tiles.pending}`) +
-        (tiles.failed ? ` · ${tiles.failed} tiles failed` : "") +
-        (state.placing ? " · Click in the scene to place the object" : "");
+        (tiles.failed ? ` · ${tiles.failed} tiles failed` : "");
     timeline.hidden = !shot?.cameraEnd && !shot?.objects.some((o) => o.end);
     play.textContent = state.playing ? "Pause" : "Play";
     scrub.value = `${t}`;

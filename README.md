@@ -36,20 +36,27 @@ To use a local tileset, start with `open <folder> --tiles <folder with tileset.j
 
 ## Objects
 
-Search the list for a type: people, animals, cars, trucks, buses, civil and military aircraft, boats, ships and
-warships. Each type has its true size. Select it, then click in the scene. The pointer on a type shows its size, its
+Press **Add object**, then search the list or select a category: people, animals, cars, trucks, buses, trains, civil and military aircraft, boats, ships
+and warships. Each type has its true size. Select it, then click in the scene. The pointer on a type shows its size, its
 usual speeds, its source and its estimates.
+
+The compass cross moves the object by the distance beside it. The arrow on each button shows where that direction
+points in the picture. The position buttons change the moment that you select, A or B.
+
+**Undo** (⌘Z or Ctrl+Z) takes back each saved change of the project. It does not take back a move of the camera on the
+screen.
 
 ## Movement and gravity
 
 The panel on the picture compares each object with the usual speeds of its type, such as walk, jog or cruise. A line
 with ⚠ tells you that a movement is not possible or not natural. Each object has one of these motions:
 
-| Motion | Path                                                                                                  |
-| ------ | ----------------------------------------------------------------------------------------------------- |
-| steady | Constant speed from A to B                                                                            |
-| fall   | Fall from rest at A to the height of B, with air resistance when the object type has a terminal speed |
-| arc    | Jump or throw that goes from A to B in the time of the clip                                           |
+| Button | In the file     | Path                                                                                                  |
+| ------ | --------------- | ----------------------------------------------------------------------------------------------------- |
+| Stays  | no end position | The object stays at A                                                                                 |
+| Moves  | `steady`        | Constant speed from A to B                                                                            |
+| Falls  | `fall`          | Fall from rest at A to the height of B, with air resistance when the object type has a terminal speed |
+| Jumps  | `arc`           | Jump or throw that goes from A to B in the time of the clip                                           |
 
 [docs/MOTION.md](docs/MOTION.md) gives the formulas, the speeds and their sources.
 

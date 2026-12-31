@@ -67,8 +67,16 @@ const saved = async (page: Page, store: ProjectStore): Promise<Project> => {
 };
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
+async function openShot(page: Page, id: string): Promise<void> {
+  await page.locator(".current").click();
+  await page.locator(".shots button", { hasText: id }).click();
+}
+
 async function placeOnGround(page: Page, name: string): Promise<void> {
-  await press(page, `+ ${name}`);
+  await press(page, "+ Add object");
+  await page.getByRole("searchbox", { name: "Find an object type" }).fill(name);
+  await press(page, `Add ${name}`);
+  await expect(page.locator(".placing")).toContainText(name);
   const box = await page.locator("#frame canvas").boundingBox();
   if (!box) throw new Error("no canvas");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.7);
@@ -86,12 +94,12 @@ test("puts a person on the ground and saves it", async ({ editor, store }) => {
 
 test("drops an object with gravity to the ground", async ({ editor, store }) => {
   await placeOnGround(editor, "Person, 6 ft");
-  const height = editor.getByRole("spinbutton", { name: "Height, ft above sea" }).nth(1);
+  const height = editor.getByRole("spinbutton", { name: "Object height, ft above sea" });
   const ground = Number(await height.inputValue());
   await height.fill(`${ground + 60}`);
   await height.press("Tab");
   await expect(editor.locator(".readout")).toContainText("ft above the surface");
-  await press(editor, "fall");
+  await press(editor, "Falls");
   await expect(editor.locator(".readout")).toContainText(
     /falls (59|60|61) ft in 1\.9 s, impact at 4\d\.\d mph/,
   );
@@ -101,17 +109,47 @@ test("drops an object with gravity to the ground", async ({ editor, store }) => 
 });
 
 test("keeps the frame at 16:9 and shows the end camera", async ({ editor }) => {
-  await editor.locator(".shots button", { hasText: "1B" }).click();
+  await openShot(editor, "1B");
   await press(editor, "Go to B");
   await expect(editor.locator(".readout")).toContainText("1B · 50 mm");
   const box = await editor.locator("#frame canvas").boundingBox();
   expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(16 / 9, 1);
 });
 
+test("moves an object to the east, then goes back with undo", async ({ editor, store }) => {
+  await placeOnGround(editor, "Person, 6 ft");
+  await expect.poll(async () => (await saved(editor, store)).shots[0]?.objects.length).toBe(1);
+  const first = (await store.read()).project.shots[0]?.objects[0];
+  await press(editor, "10 m");
+  await press(editor, "Move the object east");
+  await expect
+    .poll(async () => (await saved(editor, store)).shots[0]?.objects[0]?.start.lon)
+    .toBeGreaterThan((first?.start.lon ?? 0) + 0.0001);
+  await press(editor, "Undo");
+  await expect.poll(async () => (await saved(editor, store)).shots[0]?.objects[0]).toEqual(first);
+  await editor.keyboard.press("ControlOrMeta+Shift+KeyZ");
+  await expect
+    .poll(async () => (await saved(editor, store)).shots[0]?.objects[0]?.start.lon)
+    .toBeGreaterThan((first?.start.lon ?? 0) + 0.0001);
+});
+
+test("makes a shot without a dialog and refuses a number that exists", async ({ editor, store }) => {
+  await editor.locator(".current").click();
+  await editor.getByLabel("Number").fill("1A");
+  await press(editor, "Make the shot");
+  await expect(editor.getByRole("alert").filter({ visible: true })).toContainText("Shot 1A exists");
+  await editor.getByLabel("Number").fill("1C");
+  await press(editor, "Make the shot");
+  await expect(editor.locator(".current")).toContainText("1C");
+  await expect
+    .poll(async () => (await saved(editor, store)).shots.map((s) => s.id))
+    .toEqual(["1A", "1B", "1C"]);
+});
+
 test("shows a conflict when the file changed", async ({ editor, store }) => {
   const { revision } = await store.read();
   await store.write(emptyProject("Other"), revision);
-  await press(editor, "Set B");
+  await press(editor, "Save view to B");
   await expect(editor.locator(".save")).toContainText("Not saved: Another window");
   expect((await store.read()).project.name).toBe("Other");
 });
@@ -120,7 +158,7 @@ test("exports complete images and the data, then shows the view again", async ({
   // Without a graphics card, each picture of the export size takes some seconds.
   const limit = { timeout: process.env.CI || process.env.SOFTWARE_GL ? 200_000 : 10_000 };
   test.setTimeout(3 * limit.timeout);
-  await editor.locator(".shots button", { hasText: "1B" }).click();
+  await openShot(editor, "1B");
   await placeOnGround(editor, "Person, 6 ft");
   await saved(editor, store);
   const canvas = editor.locator("#frame canvas");
@@ -183,7 +221,7 @@ test("exports complete images and the data, then shows the view again", async ({
   await expect(editor.locator(".tiles")).toContainText("City loaded");
 
   // An export immediately after a click on a shot must not stop the camera on its way.
-  await editor.locator(".shots button", { hasText: "1A" }).click();
+  await openShot(editor, "1A");
   await press(editor, "Export shot");
   await expect(editor.locator(".result")).toContainText("2 files saved", limit);
   await expect(editor.locator(".readout")).toContainText("1A · 24 mm");

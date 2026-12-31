@@ -14,6 +14,9 @@ const FALLBACK_VIEW: CameraKey = {
   lensMm: 24,
 };
 const FLY_MS = 600;
+const UNDO_STEPS = 100;
+/** Changes that follow each other faster than this are one undo step, as when you drag a slider. */
+const ONE_STEP_MS = 400;
 
 /** The state of the page. Each change calls the listeners one time in the next frame. */
 export class AppState {
@@ -24,6 +27,8 @@ export class AppState {
   /** Position on the timeline, from 0 to 1. */
   t = 0;
   playing = false;
+  /** The camera is on its way to a shot. */
+  flying = false;
   /** The camera on the screen. It changes a shot only when you set A or B. */
   view: CameraKey = FALLBACK_VIEW;
   detail: Detail = "draft";
@@ -33,6 +38,9 @@ export class AppState {
   /** It goes up with each change of the project, the shot or the selection. */
   version = 0;
 
+  private past: Project[] = [];
+  private future: Project[] = [];
+  private lastEdit = Number.NEGATIVE_INFINITY;
   private listeners: (() => void)[] = [];
   private projectListeners: ((project: Project) => void)[] = [];
   private scheduled = false;
@@ -77,9 +85,53 @@ export class AppState {
   edit(change: (project: Project) => void): void {
     const next = structuredClone(this.project);
     change(next);
-    this.project = next;
+    const now = performance.now();
+    if (now - this.lastEdit > ONE_STEP_MS || !this.past.length)
+      this.past = [...this.past, this.project].slice(-UNDO_STEPS);
+    this.lastEdit = now;
+    this.future = [];
+    this.replace(next);
+  }
+
+  get canUndo(): boolean {
+    return this.past.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.future.length > 0;
+  }
+
+  undo(): void {
+    const previous = this.past.pop();
+    if (!previous) return;
+    this.future.push(this.project);
+    this.travel(previous);
+  }
+
+  redo(): void {
+    const next = this.future.pop();
+    if (!next) return;
+    this.past.push(this.project);
+    this.travel(next);
+  }
+
+  private travel(project: Project): void {
+    this.stop();
+    this.lastEdit = Number.NEGATIVE_INFINITY;
+    const before = new Map(this.project.shots.map((s) => [s.id, JSON.stringify(s)]));
+    const changed = project.shots.find((s) => before.get(s.id) !== JSON.stringify(s));
+    this.replace(project);
+    // Show the shot that changes. The current shot or object can be absent in this project.
+    const next = changed?.id ?? this.shot?.id ?? project.shots[0]?.id;
+    if (next && next !== this.shotId) this.selectShot(next);
+    else if (!next) this.shotId = undefined;
+    if (!this.object) this.objectId = this.shot?.objects[0]?.id;
+  }
+
+  private replace(project: Project): void {
+    this.project = project;
     this.version += 1;
-    for (const listener of this.projectListeners) listener(next);
+    for (const listener of this.projectListeners) listener(project);
     this.notify();
   }
 
@@ -122,14 +174,28 @@ export class AppState {
     this.notify();
   }
 
+  /** Saves the view on the screen as the start or the end camera. */
+  saveView(slot: Slot): void {
+    this.stop();
+    this.slot = slot;
+    this.t = slot === "end" ? 1 : 0;
+    this.editShot((shot) => {
+      if (slot === "end") shot.cameraEnd = this.view;
+      else shot.cameraStart = this.view;
+    });
+  }
+
   setTime(t: number): void {
     this.t = clamp(t, 0, 1);
     if (this.shot?.cameraEnd) this.view = cameraAt(this.shot, this.t);
     this.notify();
   }
 
+  /** Shows the start or the end. The position fields of the object then change that moment. */
   goTo(slot: Slot): void {
     this.stop();
+    this.slot = slot;
+    this.version += 1;
     this.setTime(slot === "end" ? 1 : 0);
     if (slot === "start" && this.shot) this.view = this.shot.cameraStart;
   }
@@ -147,14 +213,16 @@ export class AppState {
 
   stop(): void {
     this.motion += 1;
-    if (this.playing) {
+    if (this.playing || this.flying) {
       this.playing = false;
+      this.flying = false;
       this.notify();
     }
   }
 
   private flyTo(target: CameraKey): void {
     const cameraStart = this.view;
+    this.flying = true;
     this.animate(FLY_MS, (fraction) => {
       this.view = cameraAt({ cameraStart, cameraEnd: target }, fraction ** 2 * (3 - 2 * fraction));
       this.notify();

@@ -2,7 +2,7 @@ import type { Shot } from "../core/model.ts";
 import { exportShots, type ServerStatus } from "../exporter.ts";
 import type { Scene } from "../scene/scene.ts";
 import type { AppState } from "../state.ts";
-import { button, h, section } from "./dom.ts";
+import { button, h } from "./dom.ts";
 
 const GOOGLE_RULES = "https://developers.google.com/maps/documentation/tile/policies";
 
@@ -65,12 +65,7 @@ export function buildExportPanel(
         ? ["The images contain the Google city. Google does not permit saved images. ", rules]
         : ["The images contain only the objects. The README tells you how to include the city."];
   root.append(
-    section(
-      "Export",
-      h("div", { className: "row" }, one, all),
-      h("p", { className: "note" }, ...note),
-      result,
-    ),
+    h("footer", {}, h("div", { className: "row" }, one, all), h("p", { className: "note" }, ...note), result),
   );
   return () => {
     const wait = server.exportCityImage && !scene.hasCity;

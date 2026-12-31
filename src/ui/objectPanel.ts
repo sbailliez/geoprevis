@@ -1,0 +1,217 @@
+import { normalizeDegrees } from "../core/angles.ts";
+import { allDefinitions, definitionFor } from "../core/catalog.ts";
+import { aboveSeaLevelM, moveBy, seaLevelM } from "../core/geo.ts";
+import type { PlacedObject, Placement } from "../core/model.ts";
+import { feetToMeters, metersToFeet } from "../core/units.ts";
+import type { AppState } from "../state.ts";
+import { button, h, numberField, section } from "./dom.ts";
+import type { Page, SurfaceHeight } from "./sidebar.ts";
+
+type Movement = "none" | PlacedObject["motion"];
+const MOVEMENTS: [Movement, string, string][] = [
+  ["none", "Stays", "The object stays at A"],
+  ["steady", "Moves", "Constant speed from A to B"],
+  ["fall", "Falls", "Fall from rest at A to the height of B"],
+  ["arc", "Jumps", "Jump or throw from A to B in the time of the clip"],
+];
+const COMPASS = [
+  { letter: "N", name: "north", bearing: 0, northM: 1, eastM: 0 },
+  { letter: "W", name: "west", bearing: 270, northM: 0, eastM: -1 },
+  { letter: "E", name: "east", bearing: 90, northM: 0, eastM: 1 },
+  { letter: "S", name: "south", bearing: 180, northM: -1, eastM: 0 },
+];
+const STEPS_M = [0.1, 1, 10] as const;
+
+export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openTypes: () => void): Page {
+  const list = h("ul", { className: "objects" });
+  const add = button("+ Add object", "Select an object type", openTypes);
+  const banner = h("p");
+  const placing = h(
+    "div",
+    { className: "placing" },
+    banner,
+    button("Cancel", "Do not place the object (Esc)", () => state.select({ placing: undefined })),
+  );
+  placing.setAttribute("role", "status");
+  const problem = h("p", { className: "bad" });
+  problem.setAttribute("role", "alert");
+
+  const atEnd = () => state.slot === "end" && state.object?.end !== undefined;
+  const current = (): Placement | undefined => (atEnd() ? state.object?.end : state.object?.start);
+  const change = (update: (place: Placement) => Placement): void => {
+    problem.textContent = "";
+    state.editObject((object) => {
+      if (state.slot === "end" && object.end) object.end = update(object.end);
+      else object.start = update(object.start);
+    });
+  };
+  const surfaceAt = (place: Placement): number | null => {
+    const surface = surfaceHeight(place);
+    problem.textContent =
+      surface === undefined
+        ? "The city below the object is not on the screen. Point the camera at it, then try again."
+        : "";
+    return surface ?? null;
+  };
+
+  const setMovement = (movement: Movement): void => {
+    const { object } = state;
+    if (!object) return;
+    problem.textContent = "";
+    if (movement === "none") {
+      state.editObject((o) => {
+        delete o.end;
+        o.motion = "steady";
+      });
+      return;
+    }
+    let end = object.end ?? { ...object.start };
+    if (movement === "fall" && end.heightM >= object.start.heightM) {
+      const surface = surfaceAt(end);
+      if (surface === null) return;
+      end = { ...end, heightM: surface };
+    }
+    state.editObject((o) => {
+      o.motion = movement;
+      o.end = end;
+    });
+    // The next step is to move the object to its end.
+    if (!object.end) state.goTo("end");
+  };
+  const movements = MOVEMENTS.map(([movement, text, help]) => ({
+    movement,
+    item: button(text, help, () => setMovement(movement)),
+  }));
+
+  let step = 1;
+  const steps = STEPS_M.map((meters) => ({
+    meters,
+    item: button(`${meters} m`, `Move ${meters} m with each click`, () => {
+      step = meters;
+      showStep();
+    }),
+  }));
+  const showStep = (): void => {
+    for (const { meters, item } of steps) item.ariaPressed = `${meters === step}`;
+  };
+  showStep();
+  const move = (text: string, name: string, northM: number, eastM: number, upM = 0): HTMLButtonElement => {
+    const item = button(text, `Move the object ${name}`, () =>
+      change((place) => {
+        const moved = moveBy(place, step * northM, step * eastM);
+        return { ...moved, heightM: moved.heightM + step * upM };
+      }),
+    );
+    item.ariaLabel = item.title;
+    return item;
+  };
+  // The arrow of each compass button shows where that direction points in the picture.
+  const compass = COMPASS.map(({ letter, name, bearing, northM, eastM }) => {
+    const arrow = h("i", { textContent: "↑", ariaHidden: "true" });
+    const item = move(letter, name, northM, eastM);
+    item.className = letter;
+    item.append(arrow);
+    return { bearing, arrow, item };
+  });
+  const height = numberField(
+    "Height",
+    { min: 0, max: 1600, step: 1, unit: "ft", name: "Object height, ft above sea" },
+    (feet) => change((place) => ({ ...place, heightM: seaLevelM(place) + feetToMeters(feet) })),
+  );
+  const yaw = numberField(
+    "Faces",
+    { min: 0, max: 359, step: 1, unit: "°", name: "Object direction, 0 = north" },
+    (value) => change((place) => ({ ...place, yaw: normalizeDegrees(value) })),
+  );
+  const sameHeight = button("Same height as A", "Copy the height of A to B", () =>
+    state.editObject((object) => {
+      if (object.end) object.end.heightM = object.start.heightM;
+    }),
+  );
+  const where = h("h3");
+  const editor = h(
+    "div",
+    { className: "editor" },
+    h(
+      "div",
+      { className: "field" },
+      h("span", { textContent: "Motion" }),
+      h("div", { className: "segments" }, ...movements.map((m) => m.item)),
+    ),
+    where,
+    h(
+      "div",
+      { className: "mover" },
+      h("div", { className: "compass" }, ...compass.map((c) => c.item)),
+      h("div", { className: "stack" }, move("Up", "up", 0, 0, 1), move("Down", "down", 0, 0, -1)),
+      h("div", { className: "stack segments" }, ...steps.map((s) => s.item)),
+    ),
+    height.element,
+    yaw.element,
+    h(
+      "div",
+      { className: "row" },
+      button("Put on surface", "Move the object to the surface of the city below it", () => {
+        const place = current();
+        const surface = place ? surfaceAt(place) : null;
+        if (surface !== null) change((p) => ({ ...p, heightM: surface }));
+      }),
+      sameHeight,
+    ),
+    problem,
+  );
+
+  const remove = (id: string): void => {
+    state.editShot((shot) => {
+      shot.objects = shot.objects.filter((o) => o.id !== id);
+    });
+    if (state.objectId === id) state.select({ objectId: state.shot?.objects[0]?.id });
+  };
+  let drawn = -1;
+  return {
+    element: section("Objects", placing, list, editor, add),
+    update() {
+      const { shot, object } = state;
+      if (drawn !== state.version) {
+        drawn = state.version;
+        const definitions = allDefinitions(state.project);
+        const type = state.placing ? definitions.get(state.placing) : undefined;
+        placing.hidden = !type;
+        banner.textContent = type ? `Click in the picture to place: ${type.name}` : "";
+        add.hidden = type !== undefined;
+        add.disabled = !shot;
+        list.replaceChildren(
+          ...(shot?.objects ?? []).map((o) => {
+            const { missing } = definitionFor(o, definitions);
+            const item = h(
+              "button",
+              {
+                type: "button",
+                title: "Select this object",
+                onclick: () => state.select({ objectId: o.id }),
+              },
+              h("span", { textContent: o.label }),
+              h("small", { textContent: missing ? "type is missing" : o.end ? "A→B" : "" }),
+            );
+            if (o.id === object?.id) item.ariaCurrent = "true";
+            const bin = button("×", `Remove ${o.label}`, () => remove(o.id));
+            bin.ariaLabel = `Remove ${o.label}`;
+            bin.className = "icon";
+            return h("li", {}, item, bin);
+          }),
+        );
+        editor.hidden = !object || type !== undefined;
+        const movement = object?.end ? object.motion : "none";
+        for (const { movement: own, item } of movements) item.ariaPressed = `${own === movement}`;
+        where.textContent = !object?.end ? "Position" : atEnd() ? "Position at B" : "Position at A";
+        sameHeight.hidden = !atEnd();
+      }
+      for (const { bearing, arrow } of compass) arrow.style.rotate = `${bearing - state.view.heading}deg`;
+      const place = current();
+      if (place) {
+        height.show(metersToFeet(aboveSeaLevelM(place)));
+        yaw.show(place.yaw);
+      }
+    },
+  };
+}

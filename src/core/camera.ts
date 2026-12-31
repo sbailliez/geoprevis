@@ -130,3 +130,8 @@ export function travelDirection(a: GeoPoint, b: GeoPoint): number {
   const step = subtract(toEarthCentered(b), toEarthCentered(a));
   return (toDegrees(Math.atan2(dot(step, frame.east), dot(step, frame.north))) + 360) % 360;
 }
+
+export const sameView = (a: CameraKey, b: CameraKey): boolean =>
+  (["lat", "lon", "heightM", "heading", "pitch", "lensMm"] as const).every(
+    (key) => Math.abs(a[key] - b[key]) < 1e-7,
+  );

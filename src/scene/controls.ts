@@ -63,7 +63,7 @@ export function keyMotion(keys: ReadonlySet<string>, seconds: number, fast: bool
   };
 }
 
-const isTextField = (target: EventTarget | null): boolean =>
+export const isTextField = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.matches("textarea, select, input:not([type=range])") || target.isContentEditable);
 
