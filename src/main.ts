@@ -1,0 +1,60 @@
+import "./styles.css";
+import type { Project } from "./core/model.ts";
+import { placeObject } from "./placing.ts";
+import { Saver } from "./saver.ts";
+import { attachControls } from "./scene/controls.ts";
+import { Scene } from "./scene/scene.ts";
+import { AppState } from "./state.ts";
+import { buildOverlay } from "./ui/overlay.ts";
+import { buildSidebar } from "./ui/sidebar.ts";
+
+const element = (id: string): HTMLElement => {
+  const found = document.getElementById(id);
+  if (!found) throw new Error(`No element ${id}`);
+  return found;
+};
+
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error);
+  return body as T;
+}
+
+async function start(): Promise<void> {
+  const [{ project, revision }, { tilesUrl }] = await Promise.all([
+    getJson<{ project: Project; revision: string }>("/api/project"),
+    getJson<{ tilesUrl: string }>("/api/status"),
+  ]);
+  document.title = `${project.name} · geoprevis`;
+  const state = new AppState(project);
+  const saver = new Saver(revision, () => state.notify());
+  state.onProjectChange((next) => saver.save(next));
+  window.addEventListener("beforeunload", (event) => {
+    if (saver.status === "saved") return;
+    saver.flush();
+    event.preventDefault();
+  });
+
+  const stage = element("stage");
+  const scene = new Scene(stage, element("frame"), state);
+  const updateSidebar = buildSidebar(element("sidebar"), state, saver, (place) => scene.surfaceHeight(place));
+  const updateOverlay = buildOverlay(stage, state, scene);
+  state.onChange(() => {
+    scene.draw();
+    updateSidebar();
+    updateOverlay();
+  });
+  attachControls(scene.viewer.scene.canvas, state, (x, y) => placeObject(state, scene.pick(x, y)));
+  if (new URLSearchParams(location.search).has("debug"))
+    Object.assign(window, { geoprevis: { state, scene } });
+  state.notify();
+  await scene.loadTiles(tilesUrl);
+}
+
+start().catch((error: Error) => {
+  const message = document.createElement("pre");
+  message.className = "fatal";
+  message.textContent = error.message;
+  document.body.replaceChildren(message);
+});

@@ -1,0 +1,13 @@
+# geoprevis
+
+- `src/core` has no Cesium and no DOM. The server and the page both use it.
+- `src/scene` is the only folder that imports Cesium. `src/ui` makes the panels. `server` reads and writes the project.
+- All saved changes go through `AppState.edit`. It changes a copy, then replaces the project.
+- Units are meters, seconds and degrees. Feet and mph are for display only.
+- `heightM` is above the WGS84 ellipsoid, not above sea level. Use `seaLevelM` to convert.
+- Object axes: x = right, y = front, z = up. The origin is the ground point below the object. Yaw is a compass direction.
+- `sampleHeight` of Cesium ignores only the exact objects in its list. It does not look into a collection.
+- A new object type goes in `src/core/catalog.ts`. Write the source of its speeds and size in `docs/MOTION.md`.
+- Node runs the TypeScript files directly. Use only syntax that Node can erase: no enum, no parameter properties.
+- Do not add credentials, film data, or the ID of a Google Cloud project to this repository.
+- Before a commit, run `npm run check` and `npm run test:browser`.

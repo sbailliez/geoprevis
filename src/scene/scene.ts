@@ -1,0 +1,235 @@
+import {
+  Cartesian2,
+  Cartesian3,
+  Cartographic,
+  Cesium3DTileset,
+  Math as CesiumMath,
+  Color,
+  Ion,
+  type PerspectiveFrustum,
+  PolylineDashMaterialProperty,
+  PrimitiveCollection,
+  RequestScheduler,
+  SkyAtmosphere,
+  Viewer,
+} from "cesium";
+import { toRadians } from "../core/angles.ts";
+import { horizontalFov } from "../core/camera.ts";
+import { allDefinitions, definitionFor } from "../core/catalog.ts";
+import type { GeoPoint } from "../core/geo.ts";
+import { FRAME_ASPECT } from "../core/model.ts";
+import { placementAt } from "../core/motion.ts";
+import type { AppState, Detail } from "../state.ts";
+import { ObjectRenderer, type VisibleObject } from "./objects.ts";
+
+/** Permitted error of the tiles in pixels. A small value gives more detail and a longer load. */
+const DETAIL_ERROR: Record<Detail, number> = { draft: 16, medium: 8, fine: 4 };
+const MAX_PIXEL_RATIO = 1.5;
+const GIBIBYTE = 1024 ** 3;
+
+export interface TileStatus {
+  ready: boolean;
+  pending: number;
+  failed: number;
+  error: string;
+}
+
+export class Scene {
+  readonly viewer: Viewer;
+  readonly tiles: TileStatus = { ready: false, pending: 0, failed: 0, error: "" };
+  private readonly state: AppState;
+  private readonly objects: ObjectRenderer;
+  private tileset: Cesium3DTileset | undefined;
+  private drawnVersion = -1;
+  private surface: { key: string; height: number | undefined } | undefined;
+
+  constructor(stage: HTMLElement, frame: HTMLElement, state: AppState) {
+    this.state = state;
+    Ion.defaultAccessToken = "";
+    RequestScheduler.maximumRequestsPerServer = 18;
+    this.viewer = new Viewer(frame, {
+      globe: false,
+      baseLayer: false,
+      baseLayerPicker: false,
+      geocoder: false,
+      homeButton: false,
+      sceneModePicker: false,
+      navigationHelpButton: false,
+      animation: false,
+      timeline: false,
+      fullscreenButton: false,
+      infoBox: false,
+      selectionIndicator: false,
+      scene3DOnly: true,
+      skyAtmosphere: new SkyAtmosphere(),
+      requestRenderMode: true,
+      maximumRenderTimeChange: Number.POSITIVE_INFINITY,
+    });
+    this.viewer.screenSpaceEventHandler.destroy();
+    this.viewer.useBrowserRecommendedResolution = false;
+    this.viewer.resolutionScale = Math.min(1, MAX_PIXEL_RATIO / window.devicePixelRatio);
+    this.viewer.scene.screenSpaceCameraController.enableInputs = false;
+    this.objects = new ObjectRenderer(this.viewer.scene.primitives.add(new PrimitiveCollection()));
+
+    // The canvas always has the shape of the export frame. Thus the lens is correct in each window.
+    const fitFrame = (): void => {
+      const width = Math.min(stage.clientWidth, stage.clientHeight * FRAME_ASPECT);
+      frame.style.width = `${Math.floor(width)}px`;
+      frame.style.height = `${Math.floor(width / FRAME_ASPECT)}px`;
+      this.viewer.resize();
+      this.viewer.scene.requestRender();
+    };
+    new ResizeObserver(fitFrame).observe(stage);
+    fitFrame();
+  }
+
+  async loadTiles(url: string): Promise<void> {
+    try {
+      const tileset = await Cesium3DTileset.fromUrl(url, {
+        showCreditsOnScreen: true,
+        maximumScreenSpaceError: DETAIL_ERROR[this.state.detail],
+        cacheBytes: GIBIBYTE,
+        maximumCacheOverflowBytes: GIBIBYTE / 2,
+      });
+      this.viewer.scene.primitives.add(tileset);
+      this.tileset = tileset;
+      tileset.loadProgress.addEventListener((pending: number, processing: number) => {
+        this.tiles.pending = pending + processing;
+        this.tiles.ready = this.tiles.pending === 0;
+        this.state.notify();
+      });
+      tileset.tileFailed.addEventListener(() => {
+        this.tiles.failed += 1;
+        this.state.notify();
+      });
+    } catch (error) {
+      this.tiles.error = await explain(url, error);
+    }
+    this.state.notify();
+  }
+
+  draw(): void {
+    const { view, detail, version } = this.state;
+    const { camera } = this.viewer;
+    camera.setView({
+      destination: Cartesian3.fromDegrees(view.lon, view.lat, view.heightM),
+      orientation: { heading: toRadians(view.heading), pitch: toRadians(view.pitch), roll: 0 },
+    });
+    (camera.frustum as PerspectiveFrustum).fov = horizontalFov(view.lensMm);
+    if (this.tileset) this.tileset.maximumScreenSpaceError = DETAIL_ERROR[detail];
+    this.objects.show(this.visibleObjects());
+    if (version !== this.drawnVersion) {
+      this.drawnVersion = version;
+      this.drawPaths();
+    }
+    this.viewer.scene.requestRender();
+  }
+
+  /** The point of the city below a position on the page. */
+  pick(clientX: number, clientY: number): GeoPoint | null {
+    const { scene } = this.viewer;
+    const box = scene.canvas.getBoundingClientRect();
+    const position = scene.pickPosition(new Cartesian2(clientX - box.left, clientY - box.top));
+    if (!position) return null;
+    const point = Cartographic.fromCartesian(position);
+    if (!point) return null;
+    return {
+      lat: CesiumMath.toDegrees(point.latitude),
+      lon: CesiumMath.toDegrees(point.longitude),
+      heightM: point.height,
+    };
+  }
+
+  /** Height of the highest city surface at a position. It is undefined when the tiles are not on the screen. */
+  surfaceHeight({ lat, lon }: Pick<GeoPoint, "lat" | "lon">): number | undefined {
+    if (!this.tileset || !this.viewer.scene.sampleHeightSupported) return undefined;
+    const key = `${lat},${lon},${this.state.detail},${this.tiles.ready}`;
+    if (this.surface?.key !== key) {
+      // Cesium ignores only the objects in this list. It does not look into a collection.
+      const ignored = [...this.objects.primitives(), ...this.viewer.entities.values];
+      const height = this.viewer.scene.sampleHeight(Cartographic.fromDegrees(lon, lat), ignored);
+      this.surface = { key, height };
+    }
+    return this.surface.height;
+  }
+
+  private visibleObjects(): VisibleObject[] {
+    const { shot, t, project } = this.state;
+    if (!shot) return [];
+    const definitions = allDefinitions(project);
+    return shot.objects.flatMap((object) => {
+      const { definition } = definitionFor(object, definitions);
+      const item = (role: string, placement: VisibleObject["placement"], ghost: boolean): VisibleObject => ({
+        key: `${shot.id}/${object.id}/${role}`,
+        definition,
+        placement,
+        ghost,
+      });
+      const place = placementAt(object, t, shot.clipSeconds, definition.terminalMps);
+      const now = item("now", place, false);
+      return object.end ? [now, item("a", object.start, true), item("b", object.end, true)] : [now];
+    });
+  }
+
+  private drawPaths(): void {
+    const { project, shot, showAllPaths } = this.state;
+    const { entities } = this.viewer;
+    entities.removeAll();
+    const path = (a: GeoPoint, b: GeoPoint, css: string, dashed: boolean): void => {
+      const material = Color.fromCssColorString(css);
+      entities.add({
+        polyline: {
+          positions: [position(a), position(b)],
+          width: 2.5,
+          material: dashed ? new PolylineDashMaterialProperty({ color: material, dashLength: 14 }) : material,
+        },
+      });
+    };
+    const label = (at: GeoPoint, text: string, css: string): void => {
+      entities.add({
+        position: position(at),
+        point: { pixelSize: 7, color: Color.fromCssColorString(css) },
+        label: {
+          text,
+          font: "11px ui-monospace, Menlo, monospace",
+          fillColor: Color.fromCssColorString(css),
+          pixelOffset: new Cartesian2(0, -14),
+          showBackground: true,
+          backgroundColor: Color.BLACK.withAlpha(0.55),
+        },
+      });
+    };
+    for (const item of showAllPaths ? project.shots : shot ? [shot] : []) {
+      const current = item.id === shot?.id;
+      if (item.cameraEnd) {
+        path(item.cameraStart, item.cameraEnd, current ? "#22d3ee" : "#7dd3fc", true);
+        label(item.cameraStart, current ? "CAM A" : item.id, "#22d3ee");
+        if (current) label(item.cameraEnd, "CAM B", "#f472b6");
+      } else if (!current) label(item.cameraStart, item.id, "#cbd5e1");
+      for (const object of item.objects) {
+        if (!object.end) continue;
+        path(object.start, object.end, "#a3e635", false);
+        if (current) {
+          label(object.start, `${object.label} A`, "#a3e635");
+          label(object.end, `${object.label} B`, "#fde047");
+        }
+      }
+    }
+  }
+}
+
+const position = (point: GeoPoint): Cartesian3 => Cartesian3.fromDegrees(point.lon, point.lat, point.heightM);
+
+/** Asks the server for the reason, because Cesium gives only a status code. */
+async function explain(url: string, error: unknown): Promise<string> {
+  const status = (error as { statusCode?: number }).statusCode;
+  if (status === 401) {
+    try {
+      const body = (await (await fetch(url)).json()) as { error?: string };
+      if (typeof body.error === "string") return body.error;
+    } catch {
+      // The general message below is sufficient.
+    }
+  }
+  return `The city did not load (${status ?? (error as Error).message ?? "unknown error"}). Reload the page.`;
+}
