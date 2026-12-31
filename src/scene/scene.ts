@@ -14,12 +14,13 @@ import {
   Viewer,
 } from "cesium";
 import { toRadians } from "../core/angles.ts";
-import { horizontalFov } from "../core/camera.ts";
+import { cameraAt, horizontalFov } from "../core/camera.ts";
 import { allDefinitions, definitionFor } from "../core/catalog.ts";
 import type { GeoPoint } from "../core/geo.ts";
-import { FRAME_ASPECT } from "../core/model.ts";
+import { type CameraKey, FRAME_ASPECT, type Shot } from "../core/model.ts";
 import { placementAt } from "../core/motion.ts";
 import type { AppState, Detail } from "../state.ts";
+import { type CaptureCamera, captureWith } from "./capture.ts";
 import { ObjectRenderer, type VisibleObject } from "./objects.ts";
 
 /** Permitted error of the tiles in pixels. A small value gives more detail and a longer load. */
@@ -38,6 +39,9 @@ export class Scene {
   readonly viewer: Viewer;
   readonly tiles: TileStatus = { ready: false, pending: 0, failed: 0, error: "" };
   private readonly state: AppState;
+  private readonly frame: HTMLElement;
+  private readonly fitFrame: () => void;
+  private capturing = false;
   private readonly objects: ObjectRenderer;
   private tileset: Cesium3DTileset | undefined;
   private drawnVersion = -1;
@@ -45,6 +49,7 @@ export class Scene {
 
   constructor(stage: HTMLElement, frame: HTMLElement, state: AppState) {
     this.state = state;
+    this.frame = frame;
     Ion.defaultAccessToken = "";
     RequestScheduler.maximumRequestsPerServer = 18;
     this.viewer = new Viewer(frame, {
@@ -72,15 +77,16 @@ export class Scene {
     this.objects = new ObjectRenderer(this.viewer.scene.primitives.add(new PrimitiveCollection()));
 
     // The canvas always has the shape of the export frame. Thus the lens is correct in each window.
-    const fitFrame = (): void => {
+    this.fitFrame = (): void => {
+      if (this.capturing) return;
       const width = Math.min(stage.clientWidth, stage.clientHeight * FRAME_ASPECT);
       frame.style.width = `${Math.floor(width)}px`;
       frame.style.height = `${Math.floor(width / FRAME_ASPECT)}px`;
       this.viewer.resize();
       this.viewer.scene.requestRender();
     };
-    new ResizeObserver(fitFrame).observe(stage);
-    fitFrame();
+    new ResizeObserver(this.fitFrame).observe(stage);
+    this.fitFrame();
   }
 
   async loadTiles(url: string): Promise<void> {
@@ -112,20 +118,53 @@ export class Scene {
   }
 
   draw(): void {
+    if (this.capturing) return;
     const { view, detail, version } = this.state;
+    this.pointCamera(view);
+    if (this.tileset) this.tileset.maximumScreenSpaceError = DETAIL_ERROR[detail];
+    const { shot, t } = this.state;
+    this.objects.show(shot ? this.objectsOf(shot, t) : []);
+    if (version !== this.drawnVersion) {
+      this.drawnVersion = version;
+      this.drawPaths();
+    }
+    this.viewer.scene.requestRender();
+  }
+
+  get hasCity(): boolean {
+    return this.tileset !== undefined;
+  }
+
+  /** Runs the work with the scene in the export size. The page does not draw its own view during this time. */
+  async capture(work: (camera: CaptureCamera) => Promise<void>): Promise<void> {
+    if (this.capturing) throw new Error("An export runs now");
+    this.capturing = true;
+    const pose = (shot: Shot, t: number, withObjects: boolean): void => {
+      this.pointCamera(cameraAt(shot, t));
+      this.objects.show(withObjects ? this.objectsOf(shot, t).filter((object) => !object.ghost) : []);
+    };
+    try {
+      await captureWith(this.viewer, this.frame, this.tileset, pose, () => this.tiles.pending, work);
+    } finally {
+      this.capturing = false;
+      this.fitFrame();
+      this.state.notify();
+    }
+  }
+
+  /** The names of the owners of the city data on the screen. */
+  credits(): string {
+    const text = this.viewer.creditDisplay.container.textContent ?? "";
+    return text.replace(/\s+/g, " ").replace("Data attribution", "").replaceAll("•", " • ").trim();
+  }
+
+  private pointCamera(view: CameraKey): void {
     const { camera } = this.viewer;
     camera.setView({
       destination: Cartesian3.fromDegrees(view.lon, view.lat, view.heightM),
       orientation: { heading: toRadians(view.heading), pitch: toRadians(view.pitch), roll: 0 },
     });
     (camera.frustum as PerspectiveFrustum).fov = horizontalFov(view.lensMm);
-    if (this.tileset) this.tileset.maximumScreenSpaceError = DETAIL_ERROR[detail];
-    this.objects.show(this.visibleObjects());
-    if (version !== this.drawnVersion) {
-      this.drawnVersion = version;
-      this.drawPaths();
-    }
-    this.viewer.scene.requestRender();
   }
 
   /** The point of the city below a position on the page. */
@@ -145,7 +184,7 @@ export class Scene {
 
   /** Height of the highest city surface at a position. It is undefined when the tiles are not on the screen. */
   surfaceHeight({ lat, lon }: Pick<GeoPoint, "lat" | "lon">): number | undefined {
-    if (!this.tileset || !this.viewer.scene.sampleHeightSupported) return undefined;
+    if (this.capturing || !this.tileset || !this.viewer.scene.sampleHeightSupported) return undefined;
     const key = `${lat},${lon},${this.state.detail},${this.tiles.ready}`;
     if (this.surface?.key !== key) {
       // Cesium ignores only the objects in this list. It does not look into a collection.
@@ -156,10 +195,8 @@ export class Scene {
     return this.surface.height;
   }
 
-  private visibleObjects(): VisibleObject[] {
-    const { shot, t, project } = this.state;
-    if (!shot) return [];
-    const definitions = allDefinitions(project);
+  private objectsOf(shot: Shot, t: number): VisibleObject[] {
+    const definitions = allDefinitions(this.state.project);
     return shot.objects.flatMap((object) => {
       const { definition } = definitionFor(object, definitions);
       const item = (role: string, placement: VisibleObject["placement"], ghost: boolean): VisibleObject => ({

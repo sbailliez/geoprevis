@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -43,6 +43,7 @@ const test = base.extend<{ store: ProjectStore; editor: Page }>({
       pageDir: join(root, "dist"),
       cesiumDir: join(root, "node_modules/cesium/Build/Cesium"),
       localTilesDir: city,
+      exportDir: join(store.dir, "exports"),
     });
     await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
     const problems: string[] = [];
@@ -113,4 +114,75 @@ test("shows a conflict when the file changed", async ({ editor, store }) => {
   await press(editor, "Set B");
   await expect(editor.locator(".save")).toContainText("Not saved: Another window");
   expect((await store.read()).project.name).toBe("Other");
+});
+
+test("exports complete images and the data, then shows the view again", async ({ editor, store }) => {
+  await editor.locator(".shots button", { hasText: "1B" }).click();
+  await placeOnGround(editor, "Person, 6 ft");
+  await saved(editor, store);
+  const canvas = editor.locator("#frame canvas");
+  const before = await canvas.boundingBox();
+  await press(editor, "Export shot");
+  await expect(editor.locator(".result")).toContainText("5 files saved");
+  const dir = join(store.dir, "exports");
+  expect((await readdir(dir)).sort()).toEqual([
+    "1B_end_guide.jpg",
+    "1B_end_pov.jpg",
+    "1B_pov.jpg",
+    "1B_shot.json",
+    "1B_start_guide.jpg",
+  ]);
+
+  const data = JSON.parse(await readFile(join(dir, "1B_shot.json"), "utf8"));
+  const { frame } = data.moments[0].objects[0];
+  expect(frame.visible).toBe(true);
+  const load = async (name: string) => (await readFile(join(dir, name))).toString("base64");
+  const images = [await load("1B_pov.jpg"), await load("1B_start_guide.jpg"), await load("1B_end_pov.jpg")];
+  const result = await editor.evaluate(
+    async ([sources, at]) => {
+      const pixels = await Promise.all(
+        sources.map(async (source) => {
+          const image = new Image();
+          image.src = `data:image/jpeg;base64,${source}`;
+          await image.decode();
+          const { naturalWidth: width, naturalHeight: height } = image;
+          const context = new OffscreenCanvas(width, height).getContext("2d");
+          context?.drawImage(image, 0, 0);
+          return { width, height, data: context?.getImageData(0, 0, width, height).data ?? [] };
+        }),
+      );
+      const changes = (a: number, b: number) => {
+        let [count, inside] = [0, 0];
+        for (let i = 0; i < 1920 * 1080; i++) {
+          if (Math.abs((pixels[a]?.data[i * 4] ?? 0) - (pixels[b]?.data[i * 4] ?? 0)) < 40) continue;
+          count += 1;
+          const x = ((i % 1920) / 1920) * 100;
+          const y = (Math.floor(i / 1920) / 1080) * 100;
+          const margin = 1;
+          if (
+            Math.abs(x - at.xPercent) < at.widthPercent / 2 + margin &&
+            Math.abs(y - at.yPercent) < at.heightPercent / 2 + margin
+          )
+            inside += 1;
+        }
+        return { count, inside };
+      };
+      return { sizes: pixels.map((p) => [p.width, p.height]), object: changes(0, 1), camera: changes(0, 2) };
+    },
+    [images, frame] as const,
+  );
+  expect(result.sizes).toEqual(images.map(() => [1920, 1080]));
+  // The guide differs from the city image only at the position that the data gives.
+  expect(result.object.count).toBeGreaterThan(50);
+  expect(result.object.inside / result.object.count).toBeGreaterThan(0.95);
+  expect(result.camera.count).toBeGreaterThan(5000);
+  expect(await canvas.boundingBox()).toEqual(before);
+  await expect(editor.locator(".tiles")).toContainText("City loaded");
+
+  // An export immediately after a click on a shot must not stop the camera on its way.
+  await editor.locator(".shots button", { hasText: "1A" }).click();
+  await press(editor, "Export shot");
+  await expect(editor.locator(".result")).toContainText("2 files saved");
+  await expect(editor.locator(".readout")).toContainText("1A · 24 mm");
+  await expect(editor.locator(".readout")).not.toContainText("not the saved camera");
 });

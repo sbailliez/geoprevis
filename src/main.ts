@@ -1,10 +1,12 @@
 import "./styles.css";
 import type { Project } from "./core/model.ts";
+import type { ServerStatus } from "./exporter.ts";
 import { placeObject } from "./placing.ts";
 import { Saver } from "./saver.ts";
 import { attachControls } from "./scene/controls.ts";
 import { Scene } from "./scene/scene.ts";
 import { AppState } from "./state.ts";
+import { buildExportPanel } from "./ui/exportPanel.ts";
 import { buildOverlay } from "./ui/overlay.ts";
 import { buildSidebar } from "./ui/sidebar.ts";
 
@@ -22,9 +24,9 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 async function start(): Promise<void> {
-  const [{ project, revision }, { tilesUrl }] = await Promise.all([
+  const [{ project, revision }, status] = await Promise.all([
     getJson<{ project: Project; revision: string }>("/api/project"),
-    getJson<{ tilesUrl: string }>("/api/status"),
+    getJson<ServerStatus>("/api/status"),
   ]);
   document.title = `${project.name} · geoprevis`;
   const state = new AppState(project);
@@ -39,17 +41,19 @@ async function start(): Promise<void> {
   const stage = element("stage");
   const scene = new Scene(stage, element("frame"), state);
   const updateSidebar = buildSidebar(element("sidebar"), state, saver, (place) => scene.surfaceHeight(place));
+  const updateExport = buildExportPanel(element("sidebar"), state, scene, status);
   const updateOverlay = buildOverlay(stage, state, scene);
   state.onChange(() => {
     scene.draw();
     updateSidebar();
+    updateExport();
     updateOverlay();
   });
   attachControls(scene.viewer.scene.canvas, state, (x, y) => placeObject(state, scene.pick(x, y)));
   if (new URLSearchParams(location.search).has("debug"))
     Object.assign(window, { geoprevis: { state, scene } });
   state.notify();
-  await scene.loadTiles(tilesUrl);
+  await scene.loadTiles(status.tilesUrl);
 }
 
 start().catch((error: Error) => {

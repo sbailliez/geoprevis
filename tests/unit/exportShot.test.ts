@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { allDefinitions } from "../../src/core/catalog.ts";
+import { exportConflict, exportData, exportFileKind, exportMoments } from "../../src/core/exportShot.ts";
+import { moveBy } from "../../src/core/geo.ts";
+import { emptyProject, type Shot } from "../../src/core/model.ts";
+
+const camera = { lat: 40.7, lon: -74, heightM: 10, heading: 0, pitch: 0, lensMm: 36 };
+const start = { ...moveBy(camera, 100, 0), yaw: 0 };
+const definition = [...allDefinitions(emptyProject("x")).values()].find((d) => d.name === "Person, 6 ft");
+if (!definition) throw new Error("no person in the catalog");
+const person = { id: "p", label: "P", definitionId: definition.id, sizeM: definition.sizeM, start };
+const shot = (change: Partial<Shot> = {}): Shot => ({
+  id: "6A",
+  name: "",
+  notes: "",
+  clipSeconds: 4,
+  cameraStart: camera,
+  objects: [{ ...person, motion: "steady" }],
+  ...change,
+});
+const files = (s: Shot, city: boolean) => exportMoments(s, city).flatMap((m) => [m.cityFile, m.guideFile]);
+
+describe("export files", () => {
+  it("makes B only when the camera or an object moves", () => {
+    expect(files(shot(), true)).toEqual(["6A_pov.jpg", "6A_start_guide.jpg"]);
+    expect(files(shot({ cameraEnd: camera }), true).slice(2)).toEqual(["6A_end_pov.jpg", "6A_end_guide.jpg"]);
+    const moves = shot({ objects: [{ ...person, motion: "steady", end: start }] });
+    expect(files(moves, true).slice(2)).toEqual([undefined, "6A_end_guide.jpg"]);
+  });
+
+  it("makes no city image without the permission and no guide without an object", () => {
+    expect(files(shot({ cameraEnd: camera }), false).filter(Boolean)).toEqual([
+      "6A_start_guide.jpg",
+      "6A_end_guide.jpg",
+    ]);
+    expect(files(shot({ objects: [] }), false)).toEqual([undefined, undefined]);
+  });
+
+  it("knows its own file names", () => {
+    expect(exportFileKind("6A_end_pov.jpg")).toBe("city");
+    expect(exportFileKind("6A_start_guide.jpg")).toBe("guide");
+    expect(exportFileKind("6A_shot.json")).toBe("data");
+    expect(exportFileKind("cameras.json")).toBeNull();
+  });
+
+  it("finds 2 shots that write the same file", () => {
+    const first = shot({ cameraEnd: camera });
+    expect(exportConflict(first, [first, shot({ id: "6B" })])).toBeUndefined();
+    expect(exportConflict(first, [first, shot({ id: "6A_end" })])).toBe("6A_end");
+    expect(exportConflict(first, [first, shot({ id: "6a" })])).toBe("6a");
+  });
+});
+
+describe("export data", () => {
+  const city = { source: "local", inImages: true, credits: "", failedTiles: 0 } as const;
+  const data = (s: Shot) =>
+    exportData(s, allDefinitions(emptyProject("x")), exportMoments(s, true), city, "2027-01-01T00:00:00Z");
+
+  it("gives the lens, the position in the frame and the speed", () => {
+    const end = { ...moveBy(start, 0, 8), yaw: 90 };
+    const result = data(shot({ objects: [{ ...person, motion: "steady", end }] }));
+    expect(result.moments[0]?.camera.horizontalFovDegrees).toBeCloseTo(53.13, 2);
+    expect(result.moments[0]?.objects[0]?.frame).toMatchObject({ xPercent: 50, visible: true });
+    expect(result.moments[1]?.objects[0]?.frame?.xPercent).toBeCloseTo(58, 1);
+    expect(result.moments[1]?.objects[0]?.place.yaw).toBe(90);
+    expect(result.objects[0]).toMatchObject({ type: "Person, 6 ft", averageSpeedMps: 2 });
+    expect(result.objects[0]?.motionNotes[0]?.text).toContain("8 m at 4.5 mph");
+  });
+
+  it("tells when an object is outside the frame or behind the camera", () => {
+    const at = (north: number, east: number) => {
+      const place = { ...moveBy(camera, north, east), yaw: 0 };
+      return data(shot({ objects: [{ ...person, motion: "steady", start: place }] })).moments[0]?.objects[0]
+        ?.frame;
+    };
+    expect(at(100, 200)?.visible).toBe(false);
+    expect(at(-100, 0)).toBeNull();
+  });
+});

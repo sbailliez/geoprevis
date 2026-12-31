@@ -7,9 +7,10 @@ import {
   ColorGeometryInstanceAttribute,
   CylinderGeometry,
   CylinderOutlineGeometry,
+  type Geometry,
   GeometryInstance,
   HeadingPitchRoll,
-  Matrix4,
+  type Matrix4,
   PerInstanceColorAppearance,
   Primitive,
   type PrimitiveCollection,
@@ -109,8 +110,18 @@ const color = (css: string, opacity: number, ghost: boolean) => ({
     Color.fromCssColorString(css).withAlpha(opacity * (ghost ? GHOST_OPACITY : 1)),
   ),
 });
-const moved = (center: readonly [number, number, number]) =>
-  Matrix4.fromTranslation(new Cartesian3(...center));
+/**
+ * Moves the points of a shape. Do not use the modelMatrix of a GeometryInstance for this: for a shape with one part,
+ * Cesium adds it to the modelMatrix of the primitive, and show() replaces that matrix.
+ */
+function moved(geometry: Geometry | undefined, center: readonly [number, number, number]): Geometry {
+  const points = geometry?.attributes.position?.values;
+  if (!geometry || !points) throw new Error("A part of the object has no volume");
+  for (let i = 0; i < points.length; i++) points[i] = (points[i] ?? 0) + (center[i % 3] ?? 0);
+  const sphere = geometry.boundingSphere;
+  if (sphere) Cartesian3.add(sphere.center, new Cartesian3(...center), sphere.center);
+  return geometry;
+}
 const boxSize = (part: Extract<Part, { kind: "box" }>) =>
   new Cartesian3(part.size.width, part.size.length, part.size.height);
 
@@ -118,20 +129,26 @@ function solidInstance(part: Part, ghost: boolean): GeometryInstance | null {
   const vertexFormat = PerInstanceColorAppearance.VERTEX_FORMAT;
   if (part.kind === "box") {
     return new GeometryInstance({
-      geometry: BoxGeometry.fromDimensions({ dimensions: boxSize(part), vertexFormat }),
-      modelMatrix: moved(part.center),
+      geometry: moved(
+        BoxGeometry.createGeometry(BoxGeometry.fromDimensions({ dimensions: boxSize(part), vertexFormat })),
+        part.center,
+      ),
       attributes: color(part.color, part.opacity, ghost),
     });
   }
   if (part.kind === "cylinder") {
     return new GeometryInstance({
-      geometry: new CylinderGeometry({
-        length: part.height,
-        topRadius: part.radius,
-        bottomRadius: part.radius,
-        vertexFormat,
-      }),
-      modelMatrix: moved(part.center),
+      geometry: moved(
+        CylinderGeometry.createGeometry(
+          new CylinderGeometry({
+            length: part.height,
+            topRadius: part.radius,
+            bottomRadius: part.radius,
+            vertexFormat,
+          }),
+        ),
+        part.center,
+      ),
       attributes: color(part.color, part.opacity, ghost),
     });
   }
@@ -141,20 +158,26 @@ function solidInstance(part: Part, ghost: boolean): GeometryInstance | null {
 function lineInstance(part: Part, ghost: boolean): GeometryInstance {
   if (part.kind === "box") {
     return new GeometryInstance({
-      geometry: BoxOutlineGeometry.fromDimensions({ dimensions: boxSize(part) }),
-      modelMatrix: moved(part.center),
+      geometry: moved(
+        BoxOutlineGeometry.createGeometry(BoxOutlineGeometry.fromDimensions({ dimensions: boxSize(part) })),
+        part.center,
+      ),
       attributes: color("#ffffff", 0.9, ghost),
     });
   }
   if (part.kind === "cylinder") {
     return new GeometryInstance({
-      geometry: new CylinderOutlineGeometry({
-        length: part.height,
-        topRadius: part.radius,
-        bottomRadius: part.radius,
-        numberOfVerticalLines: 0,
-      }),
-      modelMatrix: moved(part.center),
+      geometry: moved(
+        CylinderOutlineGeometry.createGeometry(
+          new CylinderOutlineGeometry({
+            length: part.height,
+            topRadius: part.radius,
+            bottomRadius: part.radius,
+            numberOfVerticalLines: 0,
+          }),
+        ),
+        part.center,
+      ),
       attributes: color(part.color, 0.9, ghost),
     });
   }

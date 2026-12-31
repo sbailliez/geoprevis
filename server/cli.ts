@@ -17,6 +17,7 @@ const HELP = `geoprevis: frame storyboard shots in a real 3D city
   geoprevis new <folder>                       Make a new project
   geoprevis open <folder> [--port 8790]        Open a project in the browser
         [--tiles <folder>]                     Use a local tileset.json, not Google tiles
+        [--export <folder>]                    Save the exports here, not in <folder>/exports
   geoprevis import <old folder> <new folder>   Import a project of the NYC 3D Scout editor
 `;
 
@@ -26,6 +27,7 @@ async function main(): Promise<void> {
     options: {
       port: { type: "string", default: "8790" },
       tiles: { type: "string" },
+      export: { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -46,7 +48,10 @@ async function main(): Promise<void> {
     for (const message of messages) console.log(`  ${message}`);
     console.log(`  ${project.shots.length} shots`);
   } else if (command === "open" && first) {
-    await serve(resolve(first), Number(values.port), values.tiles && resolve(values.tiles));
+    await serve(resolve(first), Number(values.port), {
+      ...(values.tiles && { localTilesDir: resolve(values.tiles) }),
+      exportDir: resolve(values.export ?? join(first, "exports")),
+    });
   } else {
     throw new Error(`I do not know this command.\n\n${HELP}`);
   }
@@ -62,17 +67,23 @@ async function create(dir: string, project: Parameters<ProjectStore["create"]>[0
   console.log(`Made ${join(dir, PROJECT_FILE)}`);
 }
 
-async function serve(dir: string, port: number, localTilesDir: string | undefined): Promise<void> {
+async function serve(
+  dir: string,
+  port: number,
+  folders: { localTilesDir?: string; exportDir: string },
+): Promise<void> {
   const store = new ProjectStore(dir);
   await store.read();
+  const config = await loadConfig();
   const pageDir = join(ROOT, "dist");
   if (!existsSync(join(pageDir, "index.html"))) throw new Error("The page is not built. Run: npm run build");
   const app = createApp({
     store,
-    google: new GoogleTiles(await loadConfig()),
+    google: new GoogleTiles(config),
     pageDir,
     cesiumDir: join(ROOT, "node_modules", "cesium", "Build", "Cesium"),
-    ...(localTilesDir && { localTilesDir }),
+    ...folders,
+    exportCityImage: config.exportCityImage ?? false,
   });
   app.on("error", (error: NodeJS.ErrnoException) => {
     console.error(error.code === "EADDRINUSE" ? `Port ${port} is in use. Use --port.` : error.message);

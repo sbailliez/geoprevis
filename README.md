@@ -50,6 +50,36 @@ with ⚠ tells you that a movement is not possible or not natural. Each object h
 
 [docs/MOTION.md](docs/MOTION.md) gives the formulas, the speeds and their sources.
 
+## Export
+
+**Export shot** saves these files in the folder `exports` of the project. **Export all shots** does it for each shot.
+A new export replaces the files with the same names.
+
+| File                                             | Content                                                                      |
+| ------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `<shot>_pov.jpg`, `<shot>_end_pov.jpg`           | The city alone, from camera A and camera B                                   |
+| `<shot>_start_guide.jpg`, `<shot>_end_guide.jpg` | The same view with the objects at A and at B                                 |
+| `<shot>_shot.json`                               | Cameras, lens, object sizes, positions in the frame, speeds and city credits |
+
+The images are 1920 × 1080. The export waits until the city is complete. At the Brooklyn Bridge, one
+shot takes approximately 30 seconds. If the city does not load, it
+saves no image of that shot and tells you the reason. To use a different folder, start with `open <folder> --export
+<folder>`.
+
+### City in the images
+
+With Google tiles, the export contains only the objects on a gray background. The
+[policies of Google](https://developers.google.com/maps/documentation/tile/policies) and its
+[usage rules](https://developers.google.com/maps/documentation/tile/usage-and-billing) do not permit saved images of the
+tiles or their use for machine learning. If you have the permission of Google, or if you accept the risk, add this to
+`~/.config/geoprevis/config.json` and start geoprevis again:
+
+```json
+{ "exportCityImage": true }
+```
+
+Each image with the city contains the credits of the data owners. A local tileset is always in the images.
+
 ## Import from NYC 3D Scout
 
 ```sh

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { type IncomingHttpHeaders, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -53,6 +53,7 @@ beforeEach(async () => {
     google: new GoogleTiles({ googleCloudProject: "p" }, token, upstream),
     pageDir: join(dir, "page"),
     cesiumDir: join(dir, "cesium"),
+    exportDir: join(dir, "exports"),
   });
   await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
   port = (app.address() as AddressInfo).port;
@@ -136,5 +137,43 @@ describe("Google tiles", () => {
     const { status, body } = await send("/v1/3dtiles/a.glb");
     expect(status).toBe(401);
     expect(body).toContain("gcloud auth login");
+  });
+});
+
+describe("export", () => {
+  const jpeg = "\u007f";
+  const put = (name: string, type = "application/json", body = "{}") =>
+    send(`/api/export/${name}`, { method: "PUT", headers: { "content-type": type }, body });
+
+  it("saves a data file and replaces it", async () => {
+    expect((await put("1A_shot.json")).status).toBe(200);
+    expect((await put("1A_shot.json", "application/json", '{"a":1}')).status).toBe(200);
+    const { exportDir } = JSON.parse((await send("/api/status")).body);
+    expect(await readdir(exportDir)).toEqual(["1A_shot.json"]);
+    expect(await readFile(join(exportDir, "1A_shot.json"), "utf8")).toBe('{"a":1}');
+  });
+
+  it("refuses the city image when the configuration does not permit it", async () => {
+    expect(JSON.parse((await send("/api/status")).body).exportCityImage).toBe(false);
+    for (const name of ["1A_pov.jpg", "1A_end_pov.jpg"]) {
+      expect((await put(name, "image/jpeg", jpeg)).status).toBe(403);
+    }
+  });
+
+  it("refuses other names, other types and a foreign website", async () => {
+    for (const name of [
+      "..%2fproject.json",
+      "%2e%2e%2f1A_shot.json",
+      "cameras.json",
+      "1A.jpg",
+      ".x_shot.json",
+    ]) {
+      expect((await put(name)).status, name).toBe(400);
+    }
+    expect((await put("1A_start_guide.jpg")).status).toBe(415);
+    expect((await put("1A_start_guide.jpg", "image/jpeg", jpeg)).status).toBe(422);
+    expect((await put("1A_shot.json", "application/json", "{")).status).toBe(400);
+    const headers = { "content-type": "application/json", origin: "https://example.com" };
+    expect((await send("/api/export/1A_shot.json", { method: "PUT", headers, body: "{}" })).status).toBe(403);
   });
 });

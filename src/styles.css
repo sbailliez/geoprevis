@@ -205,6 +205,10 @@ main {
   min-width: 0;
   background: #000;
 }
+/* A narrow window must not change the shape of the frame during an export. */
+#frame {
+  flex: none;
+}
 .panel,
 .hint {
   position: absolute;
@@ -245,4 +249,29 @@ main {
   margin: auto;
   white-space: pre-wrap;
   color: #f87171;
+}
+.note,
+.result {
+  margin-top: 6px;
+  color: var(--weak);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.note a {
+  color: #93c5fd;
+}
+.result.bad {
+  color: #f87171;
+}
+dialog.export {
+  margin: auto auto 24px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+dialog.export p {
+  min-width: 320px;
+  margin-bottom: 8px;
 }

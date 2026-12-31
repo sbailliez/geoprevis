@@ -8,6 +8,8 @@ const Config = z.strictObject({
   googleApiKey: z.string().min(1).optional(),
   /** Google Cloud project that pays for the tiles. The gcloud login needs it. */
   googleCloudProject: z.string().min(1).optional(),
+  /** Puts the Google city in the exported images. The README tells you about the rules of Google. */
+  exportCityImage: z.boolean().optional(),
 });
 export type Config = z.infer<typeof Config>;
 

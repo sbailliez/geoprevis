@@ -10,5 +10,8 @@
 - A new person or animal goes in `src/core/catalogLiving.ts`. A new vehicle, aircraft or ship goes in `src/core/catalogVehicles.ts`. Set `source`, and list each value without a source in `estimates`.
 - Node runs the TypeScript files directly. Use only syntax that Node can erase: no enum, no parameter properties.
 - Do not add credentials, film data, or the ID of a Google Cloud project to this repository.
+- Put the offset of a part in its geometry, not in the `modelMatrix` of its `GeometryInstance`. The export test compares the pixels with the data.
+- The export draws through `src/scene/capture.ts`. It must put back each setting of the scene that it changes.
+- The Google city stays out of the exported images by default. The server refuses it unless the local configuration permits it.
 - Before a commit, run `npm run check` and `npm run test:browser`.
 - `vite.config.ts` repairs a fault of Cesium with empty tiles. After an update of Cesium, the build stops if the repaired code changed. Run the browser tests: the test city contains the fault.

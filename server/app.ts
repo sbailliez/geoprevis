@@ -1,10 +1,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { exportFileKind } from "../src/core/exportShot.ts";
 import { parseProject } from "../src/core/model.ts";
+import { writeExport } from "./exportFiles.ts";
 import { GOOGLE_TILES_PATH, type GoogleTiles } from "./googleTiles.ts";
 import { type ProjectStore, RevisionConflict } from "./projectStore.ts";
 import { sendFile } from "./staticFiles.ts";
 
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
+const EXPORT_PATH = "/api/export/";
+/** The first 3 bytes of each JPEG file. */
+const JPEG_START = 0xffd8ff;
 
 export interface AppOptions {
   store: ProjectStore;
@@ -15,6 +20,10 @@ export interface AppOptions {
   cesiumDir: string;
   /** Folder with a local tileset.json. It replaces the Google tiles. */
   localTilesDir?: string;
+  /** Folder for the exported images and data. */
+  exportDir: string;
+  /** Permits the Google city in the exported images. */
+  exportCityImage?: boolean;
 }
 
 class HttpError extends Error {
@@ -48,19 +57,21 @@ function checkCaller(req: IncomingMessage): void {
   }
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  if (req.headers["content-type"]?.split(";")[0] !== "application/json") {
-    throw new HttpError(415, "Send application/json");
-  }
+async function readBody(req: IncomingMessage, type: string): Promise<Buffer> {
+  if (req.headers["content-type"]?.split(";")[0] !== type) throw new HttpError(415, `Send ${type}`);
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "The project is too large");
+    if (size > MAX_BODY_BYTES) throw new HttpError(413, "The request is too large");
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+function parseJson(body: Buffer): unknown {
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse(body.toString("utf8"));
   } catch {
     throw new HttpError(400, "The request is not correct JSON");
   }
@@ -76,11 +87,12 @@ async function route(req: IncomingMessage, res: ServerResponse, options: AppOpti
     throw new HttpError(400, "The address is not correct");
   }
   const { store, google } = options;
+  const cityPermitted = Boolean(options.localTilesDir || options.exportCityImage);
 
   if (path === "/api/project" && req.method === "PUT") {
     const expected = req.headers["if-match"];
     if (!expected) throw new HttpError(428, "The If-Match header is necessary");
-    const body = await readJson(req);
+    const body = parseJson(await readBody(req, "application/json"));
     let project: ReturnType<typeof parseProject>;
     try {
       project = parseProject(body);
@@ -88,6 +100,22 @@ async function route(req: IncomingMessage, res: ServerResponse, options: AppOpti
       throw new HttpError(422, (error as Error).message);
     }
     sendJson(res, 200, { revision: await store.write(project, expected) });
+    return;
+  }
+  if (path.startsWith(EXPORT_PATH) && req.method === "PUT") {
+    const name = path.slice(EXPORT_PATH.length);
+    const kind = exportFileKind(name);
+    if (!kind) throw new HttpError(400, "This file name is not permitted");
+    if (kind === "city" && !cityPermitted) {
+      throw new HttpError(403, "The export of the city image is off. The README tells you how to set it on.");
+    }
+    const body = await readBody(req, kind === "data" ? "application/json" : "image/jpeg");
+    if (kind === "data") parseJson(body);
+    else if (body.length < 3 || body.readUIntBE(0, 3) !== JPEG_START) {
+      throw new HttpError(422, "The image is not a JPEG file");
+    }
+    await writeExport(options.exportDir, name, body);
+    sendJson(res, 200, { name });
     return;
   }
   if (req.method !== "GET") throw new HttpError(405, "This method is not permitted");
@@ -103,6 +131,9 @@ async function route(req: IncomingMessage, res: ServerResponse, options: AppOpti
   if (path === "/api/status") {
     sendJson(res, 200, {
       tilesUrl: options.localTilesDir ? "/local-tiles/tileset.json" : `${GOOGLE_TILES_PATH}root.json`,
+      citySource: options.localTilesDir ? "local" : "google",
+      exportCityImage: cityPermitted,
+      exportDir: options.exportDir,
       rootRequests: google.rootRequests,
     });
     return;
