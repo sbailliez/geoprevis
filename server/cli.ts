@@ -9,6 +9,7 @@ import {
   checkShots,
   editObject,
   editShot,
+  findPlace,
   joinNegativeValues,
   listTypes,
   readSurface,
@@ -31,6 +32,8 @@ Commands for a script or an agent. Each one accepts --json.
 
   geoprevis types [words]                      Find object types, with their size and speeds
         [--project <folder>]                   Include the types of this project
+  geoprevis place <text>                       Find the coordinates of a place or an address
+                                               This sends the text to an OpenStreetMap search service
   geoprevis check <folder> [--shot <id>]...    Facts and warnings of each shot, without the city
   geoprevis render <folder> [--shot <id>]...   Export the images and the data, without a window
         [--no-city]                            Draw only the objects. This does not load the city
@@ -80,6 +83,8 @@ async function main(): Promise<void> {
   };
   if (command === "types") {
     console.log(await listTypes(positionals.slice(1).join(" "), values));
+  } else if (command === "place") {
+    console.log(await findPlace(positionals.slice(1).join(" "), values));
   } else if (command === "new" && first) {
     extra(2);
     await create(resolve(first), emptyProject(basename(resolve(first))));

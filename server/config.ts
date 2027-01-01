@@ -10,6 +10,10 @@ const Config = z.strictObject({
   googleCloudProject: z.string().min(1).optional(),
   /** Puts the Google city in the exported images. The README tells you about the rules of Google. */
   exportCityImage: z.boolean().optional(),
+  /** Photon server of the place search. `false` switches the search off. */
+  searchUrl: z
+    .union([z.literal(false), z.url({ protocol: /^https?$/ })], "Write a web address or false")
+    .optional(),
 });
 export type Config = z.infer<typeof Config>;
 

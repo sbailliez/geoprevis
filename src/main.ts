@@ -10,6 +10,7 @@ import { Scene } from "./scene/scene.ts";
 import { AppState } from "./state.ts";
 import { buildExportPanel } from "./ui/exportPanel.ts";
 import { buildOverlay } from "./ui/overlay.ts";
+import { placePanel } from "./ui/placePanel.ts";
 import { buildSidebar } from "./ui/sidebar.ts";
 import { watchProject } from "./watcher.ts";
 
@@ -43,7 +44,10 @@ async function start(): Promise<void> {
 
   const stage = element("stage");
   const scene = new Scene(stage, element("frame"), state);
-  const updateSidebar = buildSidebar(element("sidebar"), state, saver, (place) => scene.surfaceHeight(place));
+  const places = placePanel(state, (points) => scene.surfaceHeights(points), status.searchHost);
+  const updateSidebar = buildSidebar(element("sidebar"), state, saver, places, (place) =>
+    scene.surfaceHeight(place),
+  );
   const updateExport = buildExportPanel(element("sidebar"), state, scene, status);
   const updateOverlay = buildOverlay(stage, state, scene);
   state.onChange(() => {

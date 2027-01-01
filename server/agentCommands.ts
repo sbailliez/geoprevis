@@ -12,6 +12,7 @@ import {
   parseProject,
   type Shot,
 } from "../src/core/model.ts";
+import { MAX_PLACE_TEXT, PLACE_CREDIT } from "../src/core/places.ts";
 import {
   directionOr,
   fromCamera,
@@ -23,7 +24,9 @@ import {
   parseSpeed,
 } from "../src/core/relative.ts";
 import { reportText, shotReport } from "../src/core/report.ts";
+import { loadConfig } from "./config.ts";
 import { cityPermitted, withHiddenBrowser } from "./hiddenBrowser.ts";
+import { PlaceSearch } from "./placeSearch.ts";
 import type { ServerFolders } from "./projectServer.ts";
 import { ProjectStore, RevisionConflict } from "./projectStore.ts";
 
@@ -83,6 +86,17 @@ function numberOf(options: Options, name: keyof Options & string): number | unde
   const number = value === "" ? Number.NaN : Number(value);
   if (!Number.isFinite(number)) throw new Error(`--${name} must be a number`);
   return number;
+}
+
+/** Gives the coordinates of the places with a name or an address. It sends the text to the search service. */
+export async function findPlace(words: string, options: Options): Promise<string> {
+  if (!words.trim() || words.length > MAX_PLACE_TEXT)
+    throw new Error(`Write a text of 1 to ${MAX_PLACE_TEXT} characters: geoprevis place <text>`);
+  const places = await new PlaceSearch((await loadConfig()).searchUrl).search(words);
+  if (options.json) return json({ credit: PLACE_CREDIT, places });
+  if (!places.length) return "No place has this name or address";
+  const lines = places.map(({ lat, lon, name, kind }) => `${lat},${lon}  ${name}${kind ? ` (${kind})` : ""}`);
+  return [...lines, PLACE_CREDIT].join("\n");
 }
 
 export async function listTypes(words: string, options: Options): Promise<string> {

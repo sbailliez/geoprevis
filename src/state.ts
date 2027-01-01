@@ -270,7 +270,8 @@ export class AppState {
     }
   }
 
-  private flyTo(target: CameraKey): void {
+  /** Moves the screen camera to a view. It changes no shot. */
+  flyTo(target: CameraKey): void {
     const cameraStart = this.view;
     this.flying = true;
     this.animate(FLY_MS, (fraction) => {

@@ -21,7 +21,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 
 1. **Find the project.** Ask for its folder, or make one: `geoprevis new <folder>`. Read it: `geoprevis check <folder> --json`.
 2. **Find the types:** `geoprevis types bus --json`. Use the `id`. Do not guess a size or a speed.
-3. **Make the shot.** You must have the latitude and the longitude of the camera.
+3. **Make the shot.** You must have the latitude and the longitude of the camera. If the user gives a place, find it: `geoprevis place "Brooklyn Bridge, New York" --json`. Do not guess the coordinates.
 
    ```sh
    geoprevis shot <folder> 1A --camera 40.7061,-73.9969,surface+1.7 --heading 300 --pitch -2 --lens 35 --seconds 4 --name "Bus on the avenue"
@@ -45,6 +45,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 - A speed has a unit: `mph`, `mps`, `kmh` or `kn`. All other values are meters, seconds and degrees.
 - A height without `surface` is above sea level for `--camera`, and above camera A for `--at`, `--to` and `--end`. A negative value is below it.
 - `surface` is the **highest** surface at that position. It can be a roof, a bridge or a tree. If two positions in a street have heights that are much different, move one of them.
+- `place` sends its text to a public search service for occasional use. Write only the place and the city, never the film or the story. Make one search for each place, and keep the coordinates. A result is the center of the place, so move the camera away from it. Show the `credit` with a result.
 - To change an object, give its id, for example `bus-1`. The command changes only the options that you give.
 - `--speed` with `--direction` calculates position B. The height stays the same, but an object that you put on `surface` in the same command stays on the surface. For a different height, use `--to`.
 - For a fall, use `--motion fall`. Without `--to`, the object falls to the surface below it. For a jump or a throw, use `--motion arc --to <forward,right,up>`.

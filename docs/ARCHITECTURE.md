@@ -66,6 +66,10 @@ From `AppState.hold` to `AppState.release`, a change is only on the screen. Thus
 
 `server/agentCommands.ts` changes the project with `ProjectStore`, as the server does. `src/core/relative.ts` changes meters from the camera into a position, and `src/core/report.ts` calculates the facts and warnings. For the surface of the city and for `render`, `server/hiddenBrowser.ts` starts a temporary server and opens the page in Chrome without a window. The page then gives its functions in `src/automation.ts` to the command.
 
+## Place Search
+
+The page sends the text to the local server, and `server/placeSearch.ts` asks the search service. It sends one request at a time, limits the time and the size of the answer, checks the answer with Zod, and keeps the results in memory. `src/core/places.ts` calculates the view of the place from the height of the city there.
+
 ## Security
 
 - The server listens only on `127.0.0.1` and checks the `Host`, `Origin` and `Sec-Fetch-Site` headers.

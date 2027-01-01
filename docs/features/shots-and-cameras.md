@@ -52,6 +52,28 @@ The camera does not go below 1 m above the sea. For an exact value, use the fiel
 
 The frame is always 16:9.
 
+## Find a Place
+
+1. Type a name or an address in the field at the top of the panel, for example `Brooklyn Bridge`.
+2. Press **Enter**. The editor sends nothing before that.
+3. Select a result. The camera goes to the place and looks at it.
+
+The camera keeps its height above the city, in a range from 60 to 500 m, and its compass direction. The lens stays the same. The shot does not change until you press **Save view**.
+
+You can also type a latitude and a longitude, such as `40.7061, -73.9969`. geoprevis then uses no search service.
+
+### What the Search Sends
+
+The local server sends your search to [Photon](https://photon.komoot.io), a service of the company komoot with data from OpenStreetMap. It sends only:
+
+- the text that you typed
+- the position of the camera with one decimal, approximately 11 km, so that near places come first
+- the program name `geoprevis` and the language `en`
+
+As with each website, the service also sees your IP address. It does not get the project, the shots or the exact position. The server keeps the results in memory until it stops.
+
+Photon is free for occasional searches. For many searches, or to send no text to komoot, [use your own server or switch the search off](../customize/configuration.md#place-search).
+
 ## Play the Shot
 
 The timeline appears when the camera or an object has an end. Press **Play**, or drag the slider. The camera and the objects move at the same time.

@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readdir, readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,9 +7,11 @@ import { test as base, expect, type Page } from "@playwright/test";
 import { editObject, editShot, readSurface, renderShots } from "../../server/agentCommands.ts";
 import { createApp } from "../../server/app.ts";
 import { GoogleTiles } from "../../server/googleTiles.ts";
+import { PlaceSearch } from "../../server/placeSearch.ts";
 import { ProjectStore } from "../../server/projectStore.ts";
 import { addObject } from "../../src/core/addObject.ts";
 import { allDefinitions } from "../../src/core/catalog.ts";
+import { moveBy, seaLevelM } from "../../src/core/geo.ts";
 import { emptyProject, type Project } from "../../src/core/model.ts";
 import { CITY, writeCity } from "../fixtures/city.ts";
 
@@ -28,7 +31,32 @@ function demo(): Project {
   return project;
 }
 
-const test = base.extend<{ store: ProjectStore; editor: Page }>({
+/** A search service on this computer. It knows the tower of the small city. */
+interface SearchService {
+  url: string;
+  requests: string[];
+  status: number;
+}
+
+const test = base.extend<{ store: ProjectStore; service: SearchService; editor: Page }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the names of the fixtures from this pattern.
+  service: async ({}, use) => {
+    const service: SearchService = { url: "", requests: [], status: 200 };
+    const server = createServer((req, res) => {
+      service.requests.push(req.url ?? "");
+      const tower = {
+        properties: { name: "<b>Tower</b>", city: "New York", type: "house" },
+        geometry: { type: "Point", coordinates: [CITY.lon, moveBy(CITY, 200, 0).lat] },
+      };
+      const features = req.url?.includes("q=Tower") ? [tower] : [];
+      res.writeHead(service.status).end(JSON.stringify({ type: "FeatureCollection", features }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    service.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+    await use(service);
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the names of the fixtures from this pattern.
   store: async ({}, use) => {
     const dir = await mkdtemp(join(tmpdir(), "geoprevis-browser-"));
@@ -36,7 +64,7 @@ const test = base.extend<{ store: ProjectStore; editor: Page }>({
     await store.create(demo());
     await use(store);
   },
-  editor: async ({ page, store }, use) => {
+  editor: async ({ page, store, service }, use) => {
     const city = join(store.dir, "..", "city");
     await mkdir(city);
     await writeCity(city);
@@ -47,6 +75,7 @@ const test = base.extend<{ store: ProjectStore; editor: Page }>({
       cesiumDir: join(root, "node_modules/cesium/Build/Cesium"),
       localTilesDir: city,
       exportDir: join(store.dir, "exports"),
+      places: new PlaceSearch(service.url),
     });
     await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
     const problems: string[] = [];
@@ -413,4 +442,44 @@ test("moves the end of a movement with a drag of its weak copy", async ({ editor
   await expect(editor.locator(".editor")).toContainText("Position at B");
   await expect.poll(async () => (await ends())?.end?.lon).toBeLessThan((first?.end?.lon ?? 0) - 0.00005);
   expect((await ends())?.start).toEqual(first?.start);
+});
+
+test("finds a place and moves only the camera on the screen", async ({ editor, store, service }) => {
+  const before = (await store.read()).project;
+  const field = editor.getByRole("searchbox", { name: "Find a place" });
+  await field.pressSequentially("Tower");
+  await editor.waitForTimeout(300);
+  expect(service.requests).toEqual([]);
+  await field.press("Enter");
+  const result = editor.getByRole("button", { name: "<b>Tower</b>, New York" });
+  await expect(result).toBeFocused();
+  await expect(editor.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
+  expect(service.requests).toEqual(["/api?q=Tower&limit=5&lat=40.7&lon=-74.0"]);
+  await editor.keyboard.press("Enter");
+  // The roof is 100 m above the ground. The camera goes 60 m above the roof and looks down at it.
+  await expect(editor.locator(".readout")).toContainText("pitch -40.0°");
+  await expect(editor.locator(".readout")).toContainText("The view is not the saved camera");
+  const height = editor.getByRole("spinbutton", { name: "Camera height, ft above sea" });
+  const feet = (CITY.heightM + 160 - seaLevelM(CITY)) / 0.3048;
+  expect(Math.abs(Number(await height.inputValue()) - feet)).toBeLessThan(2);
+  expect((await store.read()).project).toEqual(before);
+  await expect(editor.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+test("goes to coordinates without a search, and tells why a search fails", async ({ editor, service }) => {
+  const field = editor.getByRole("searchbox", { name: "Find a place" });
+  await field.fill("40.7010, -74.0010");
+  await field.press("Enter");
+  await expect(editor.locator(".readout")).toContainText("-74.001000");
+  await field.fill("400, 1");
+  await field.press("Enter");
+  await expect(editor.locator(".places")).toContainText("The latitude is from -90 to 90");
+  expect(service.requests).toEqual([]);
+  await field.fill("Nothing");
+  await field.press("Enter");
+  await expect(editor.locator(".places")).toContainText("No place has this name or address");
+  service.status = 429;
+  await field.fill("Tower");
+  await field.press("Enter");
+  await expect(editor.locator(".places")).toContainText("refuses more searches now");
 });

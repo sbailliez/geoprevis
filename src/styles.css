@@ -220,6 +220,13 @@ h3 {
   color: var(--weak);
   font-size: 12px;
 }
+.places .list {
+  min-height: 0;
+  max-height: 160px;
+  margin-top: 6px;
+  /* The list cuts the outline of the focus without this space. */
+  padding: 3px;
+}
 .palette h3 {
   position: sticky;
   top: 0;

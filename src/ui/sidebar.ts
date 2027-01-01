@@ -31,6 +31,7 @@ export function buildSidebar(
   root: HTMLElement,
   state: AppState,
   saver: Saver,
+  places: Page,
   surfaceHeight: SurfaceHeight,
 ): () => void {
   let page: PageName = "edit";
@@ -46,6 +47,7 @@ export function buildSidebar(
 
   const parts = [
     shotSwitcher(state, () => show("shots")),
+    places,
     cameraPanel(state),
     objectPanel(state, surfaceHeight, () => show("types")),
     displayPanel(state),

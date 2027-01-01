@@ -17,6 +17,7 @@
 - Put the offset of a part in its geometry, not in the `modelMatrix` of its `GeometryInstance`. The export test compares the pixels with the data.
 - The export draws through `src/scene/capture.ts`. It must put back each setting of the scene that it changes.
 - The Google city stays out of the exported images by default. The server refuses it unless the local configuration permits it.
+- A place search starts only when a person presses Enter or runs `place`. Never search while a person types. Tests use a local search service.
 - Before a commit, run `npm run check` and `npm run test:browser`.
 - `vite.config.ts` repairs a fault of Cesium with empty tiles. After an update of Cesium, the build stops if the repaired code changed. Run the browser tests: the test city contains the fault.
 - The documentation is in `docs/`. When you change a command, a field, a button or a limit, change its page in the same commit. A new page also goes in `README.md`, `docs/README.md` and `docs/llms.txt`.

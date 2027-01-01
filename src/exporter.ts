@@ -17,6 +17,8 @@ export interface ServerStatus {
   /** The local configuration permits the city in saved images. */
   exportCityImage: boolean;
   exportDir: string;
+  /** The server of the place search, or null when the search is off. */
+  searchHost: string | null;
 }
 
 const JPEG_QUALITY = 0.94;

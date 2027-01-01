@@ -36,6 +36,7 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 | Command | Result |
 | --- | --- |
 | `types [words]` | The object types that have each word in their name, category or tags, with their size and speeds. `--project <folder>` includes the types of a project |
+| `place <text>` | The latitude and the longitude of a place or an address, with a maximum of 5 results |
 | `check <folder>` | The facts and the warnings of each shot. It does not load the city |
 | `render <folder>` | The same files as **Export**. `--no-city` draws only the objects |
 | `surface <folder> <shot> <forward,right>...` | The height of the city at one or more positions from camera A. It changes nothing |
@@ -43,6 +44,8 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 | `object <folder> <shot> <type>` | Adds an object. With the ID of an object in place of a type, it changes that object |
 
 `check` and `render` use all shots. `--shot <id>` selects one, and you can write it more than one time. `render`, `surface`, `shot` and `object` also accept `--tiles` and `--export`.
+
+`place` sends the text to the [search service](../features/shots-and-cameras.md#what-the-search-sends), without a position. Write the city in the text. With `--json`, the answer has `places` and `credit`. Show the credit, "© OpenStreetMap contributors", with the results.
 
 ### Options of `shot`
 
@@ -75,6 +78,7 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 - **Height** can be `surface` or `surface+1.7`. This is the highest surface of the city at that position: a street, a roof, a bridge or a tree. The command then loads the city one time in a hidden browser.
 
 ```sh
+npm run -s geoprevis -- place "Brooklyn Bridge, New York"
 npm run -s geoprevis -- shot my-film 1A --camera 40.7061,-73.9969,surface+1.7 --heading 300 --pitch -2
 npm run -s geoprevis -- object my-film 1A aw139 --at 120,-40,40 --speed 60kn --direction right
 ```

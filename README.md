@@ -145,7 +145,7 @@ The pictures show a small fictional city. With Google tiles, you work in the rea
 - **Keep movements natural.** geoprevis compares each speed with a walk, a jog or a cruise. It calculates falls and jumps with gravity.
 - **Give exact facts to the next step.** The export contains the city alone, the guide with the objects, and a JSON file with the position of each object in the frame.
 - **Work without fear.** Each change is saved, undo takes back up to 100 steps, and the project folder keeps older copies.
-- **Keep control of your data.** There is no account. The server answers only on your computer, and the browser never gets your Google credential.
+- **Keep control of your data.** There is no account. The server answers only on your computer, and the browser never gets your Google credential. Only a [place search](docs/features/shots-and-cameras.md#what-the-search-sends) sends a text that you type to a different service, and you can switch it off.
 
 ## Install & Quickstart
 
@@ -179,7 +179,7 @@ npm run geoprevis -- open ~/Documents/geoprevis/my-film
 ```
 
 1. Open the address that the terminal shows.
-2. Drag to look around, and use **W A S D** to move.
+2. Type a place or an address in the field at the top, and select a result. Drag to look around, and use **W A S D** to move.
 3. Press the name of the shot at the top, type a number, and press **Make the shot**.
 4. Press **+ Add object**, select a type, and click in the picture.
 5. Select **Moves**, then drag the object to its end.
@@ -206,9 +206,9 @@ npm run test:browser   # the editor in Chrome, with a small local city
 | Export of images and data                                         | &#x2705; |
 | Undo, automatic save and history                                  | &#x2705; |
 | Drag an object in the picture                                     | &#x2705; |
+| Search for a place by its name or address                         | &#x2705; |
 | Commands and a skill for Claude Code, Codex and Antigravity       | &#x2705; |
 | A form for your own types, and import of 3D models                | &#x23F3; |
-| Search for a place by its name                                    | &#x23F3; |
 | Better shapes for animals                                         | &#x23F3; |
 
 [Known limits](docs/LIMITS.md) tells you what geoprevis does not do.

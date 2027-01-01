@@ -45,4 +45,5 @@ This page tells you what geoprevis does not do, or does only in part.
 | You cannot rename, copy, sort or remove a shot in the editor | Edit `project.json`. The command `shot --remove` removes a shot    |
 | `check` and the warnings do not know the buildings. An object can be in the frame and behind a building | Look at the shot in the editor |
 | Undo starts again after a reload                             | Use a copy from [the history](reference/project-format.md#history) |
-| There is no search for an address                            | Fly there, or give the coordinates to the command `shot`           |
+| The place search uses OpenStreetMap | Some house numbers are missing. Type the coordinates, or the name of a place near it |
+| The place search looks at the highest surface | A building can hide a street. Move the camera after the flight |

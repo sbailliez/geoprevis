@@ -18,7 +18,7 @@ title: "Development"
 
 To also test the import on a real old project, set `GEOPREVIS_LEGACY_DIR` to its folder.
 
-The browser tests use the Chrome of your computer. No test sends a request to Google.
+The browser tests use the Chrome of your computer. No test sends a request to Google or to a search service.
 
 ## Folders
 
