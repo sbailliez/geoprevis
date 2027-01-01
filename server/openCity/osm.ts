@@ -114,6 +114,8 @@ export async function loadMap(
         // The server can send the code 200 and then stop with an error in the text.
         return download(net, url, MAX_ANSWER_BYTES, { method: "POST", body }, readAnswer);
       },
+      // A server with the map of one country gives an empty answer for a different country.
+      (found) => found.length > 0,
     );
     if (downloaded) net.log(`  ${value.length} elements`);
     for (const element of value) elements.push(element);

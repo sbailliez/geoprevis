@@ -26,7 +26,7 @@ import { reportText, shotReport } from "../src/core/report.ts";
 import { loadConfig } from "./config.ts";
 import { cityPermitted, withHiddenBrowser } from "./hiddenBrowser.ts";
 import { areaAround, areaOfShots, describeArea } from "./openCity/area.ts";
-import { checkInCity, makeCity } from "./openCity/city.ts";
+import { checkInCity, makeCity, shotsOutsideCity } from "./openCity/city.ts";
 import type { Net } from "./openCity/download.ts";
 import { OVERPASS_URL } from "./openCity/osm.ts";
 import type { ServerFolders } from "./projectServer.ts";
@@ -126,23 +126,27 @@ export async function renderShots(
   options: Options,
 ): Promise<{ text: string; problems: number }> {
   const { project } = await store.read();
-  const ids = selectShots(project, options.shot).map((shot) => shot.id);
+  const shots = selectShots(project, options.shot);
+  const ids = shots.map((shot) => shot.id);
   if (!ids.length) throw new Error("The project has no shots");
   const withCity = !options["no-city"] && (await cityPermitted(folders));
   const result = await withHiddenBrowser(store, folders, withCity, (page) => page.render(ids, withCity));
   const files = result.files.map((file) => resolve(folders.exportDir, file));
   // An agent must know which city it sees: Google does not permit its city as input for a model.
   const city = withCity && (folders.localTilesDir ? "local" : "google");
-  const report = { city, files, problems: result.problems };
+  const outside =
+    withCity && folders.localTilesDir ? await shotsOutsideCity(folders.localTilesDir, project, shots) : [];
+  const problems = [...outside, ...result.problems];
+  const report = { city, files, problems };
   return {
     text: options.json
       ? json(report)
       : [
           ...files,
           ...(withCity ? [] : ["The images contain only the objects, without the city"]),
-          ...result.problems.map((problem) => `PROBLEM  ${problem}`),
+          ...problems.map((problem) => `PROBLEM  ${problem}`),
         ].join("\n"),
-    problems: result.problems.length,
+    problems: problems.length,
   };
 }
 

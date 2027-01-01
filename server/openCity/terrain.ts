@@ -63,7 +63,13 @@ export async function loadTerrain(
       copyHeights(value, heights, width, (x - first.x) * SIZE, (y - first.y) * SIZE);
     }
   };
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  try {
+    await Promise.all(Array.from({ length: PARALLEL }, worker));
+  } catch (error) {
+    // The other workers find no more work.
+    tiles.length = 0;
+    throw error;
+  }
 
   const middle = (area.south + area.north) / 2;
   const pixelM = (40_075_017 * Math.cos((middle * Math.PI) / 180)) / 2 ** ZOOM / SIZE;

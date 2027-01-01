@@ -15,7 +15,7 @@ npm run geoprevis -- city ~/Documents/geoprevis/my-film
 npm run geoprevis -- render ~/Documents/geoprevis/my-film --open-city
 ```
 
-The first command prints its area, its result and the next commands. The city goes in the folder `city` of the project. If you run the command again, the new city replaces the old one. The old city stays if the command fails. The command does not change a folder `city` that it did not make.
+The first command prints its area, its result and the next commands. The city goes in the folder `city` of the project. If you run the command again, the new city replaces the old one. The old city stays if the command fails. The command does not change a folder `city` with files that it did not make.
 
 `open`, `render`, `surface`, `shot` and `object` accept `--open-city`. They then send no request to Google.
 
@@ -27,7 +27,9 @@ Without an option, the city contains the cameras, the objects and what the camer
 npm run geoprevis -- city ~/Documents/geoprevis/my-film --at 40.7061,-73.9969 --radius 1500
 ```
 
-The largest area is 6 × 6 km, which is a radius of 3000 m. If you move a camera to a new place, make the city again.
+The largest area is 6 × 6 km, which is a radius of 3000 m. This area replaces the area of the shots.
+
+If you move a camera or an object to a new place, make the city again. `render` gives a problem for each shot with a camera or an object outside the area.
 
 ### Time and Size
 
@@ -61,7 +63,7 @@ The command sends the area of the map to the Overpass server, and the numbers of
 
 The public Overpass server is free and has limits. The command sends one map request at a time. If the server is busy, it waits and tries again, 5 times in total. To use a different server, set [`overpassUrl`](../customize/configuration.md).
 
-The answers stay in the folder `.city-cache` of the project. A second city of the same area sends no request. To get new map data, remove that folder and run the command again.
+The answers stay in the folder `.city-cache` of the project. A second city of the same area sends no request, except for a part of the map that had no data. To get new map data, remove that folder and run the command again.
 
 ## What Is Correct and What Is an Estimate
 
@@ -97,6 +99,7 @@ In the example area, `surface` gives these heights above sea level:
 - A tunnel is not in the city. The ground above it is closed.
 - Two walls at almost the same position can show small dots in a picture from a long distance.
 - Outside the area, there is only a flat plate to the horizon. `surface` gives an error there.
+- If the map has no buildings and no roads in the area, the command gives a warning.
 - If the coastline of the map has a gap, the city has no sea, and the command gives a warning.
 
 [City tiles](city-tiles.md) compares the sources of the city.

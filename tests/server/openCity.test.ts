@@ -4,13 +4,27 @@ import { join } from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import { areaAround, Plane } from "../../server/openCity/area.ts";
 import { drawBuildings } from "../../server/openCity/buildings.ts";
-import { buildCity, checkInCity, makeCity } from "../../server/openCity/city.ts";
+import { buildCity, checkInCity, makeCity, shotsOutsideCity } from "../../server/openCity/city.ts";
+import { download, type Net } from "../../server/openCity/download.ts";
 import { Ground } from "../../server/openCity/ground.ts";
 import { Mesh } from "../../server/openCity/mesh.ts";
 import { OVERPASS_URL, readMap } from "../../server/openCity/osm.ts";
 import { bridgeDecks } from "../../server/openCity/roads.ts";
+import { loadTerrain } from "../../server/openCity/terrain.ts";
+import { addObject } from "../../src/core/addObject.ts";
+import { allDefinitions } from "../../src/core/catalog.ts";
 import { dot, seaLevelM, toEarthCentered, type Vec3 } from "../../src/core/geo.ts";
-import { building, CENTER, fakeNet, GROUND_M, line, place, square } from "../fixtures/openMap.ts";
+import { emptyProject, type ObjectDefinition, type Shot } from "../../src/core/model.ts";
+import {
+  building,
+  CENTER,
+  fakeNet,
+  GROUND_M,
+  line,
+  place,
+  square,
+  terrainTile,
+} from "../fixtures/openMap.ts";
 
 const area = areaAround(`${CENTER.lat},${CENTER.lon}`, "300");
 const plane = new Plane(area);
@@ -48,7 +62,17 @@ it("writes a tileset with correct files, positions and credits", async () => {
   expect(report.credits).toBe("© OpenStreetMap contributors • Terrain: Mapzen, U.S. Geological Survey, NOAA");
   const tileset = JSON.parse(await readFile(join(dir, "city", "tileset.json"), "utf8"));
   expect(tileset.asset.version).toBe("1.1");
-  expect(tileset.root.boundingVolume.region).toHaveLength(6);
+  // The root contains each tile, also the plate around the city.
+  const [rootX, rootY, rootZ, rootRadius] = tileset.root.boundingVolume.sphere;
+  for (const { transform: t, boundingVolume } of tileset.root.children) {
+    const b = boundingVolume.box;
+    for (let corner = 0; corner < 8; corner++) {
+      const [i, j, k] = [1, 2, 4].map((bit) => (corner & bit ? 1 : -1)) as [number, number, number];
+      const [x, y, z] = [b[0] + i * b[3], b[1] + j * b[7], b[2] + k * b[11]];
+      const [px, py, pz] = [0, 1, 2].map((n) => t[n] * x + t[4 + n] * y + t[8 + n] * z + t[12 + n]);
+      expect(Math.hypot(px - rootX, py - rootY, pz - rootZ)).toBeLessThan(rootRadius + 1);
+    }
+  }
   expect(tileset.root.children).toHaveLength(report.tiles);
 
   let highest = -Infinity;
@@ -438,6 +462,68 @@ it("does not touch a folder that it did not make", async () => {
 it("gives no height outside the area of the city", async () => {
   await makeCity(dir, area, fakeNet([TOWER]).net, OVERPASS_URL);
   await checkInCity(join(dir, "city"), [CENTER]);
-  await expect(checkInCity(join(dir, "city"), [{ lat: 40.8, lon: -74 }])).rejects.toThrow("not in the area");
+  const outside = checkInCity(join(dir, "city"), [{ lat: 40.8, lon: -74 }]);
+  await expect(outside).rejects.toThrow("not in the area");
+  await expect(outside).rejects.toThrow(`city "${dir}" --at 40.800000,-74.000000 --radius 1500`);
+  await expect(outside).rejects.toThrow("replaces the area of the other shots");
   await checkInCity(dir, [{ lat: 40.8, lon: -74 }]);
+});
+
+it("gives a problem for each shot with a camera or an object outside the city", async () => {
+  await makeCity(dir, area, fakeNet([TOWER]).net, OVERPASS_URL);
+  const camera = { ...CENTER, heightM: 40, heading: 0, pitch: 0, lensMm: 35 };
+  const far = { lat: 40.75, lon: -74, heightM: 0 };
+  const shot = { name: "", notes: "", clipSeconds: 4, cameraStart: camera, objects: [] };
+  const project = emptyProject("Film");
+  project.shots = [
+    { ...shot, id: "1A" },
+    { ...shot, id: "1B", cameraEnd: { ...camera, ...far } },
+    { ...shot, id: "1C", objects: [] },
+  ];
+  const bus = allDefinitions(project).get("bus") as ObjectDefinition;
+  addObject(project.shots[2] as Shot, bus, { ...far, yaw: 0 });
+  const problems = await shotsOutsideCity(join(dir, "city"), project, project.shots);
+  expect(problems.map((problem) => problem.slice(0, 3))).toEqual(["1B:", "1C:"]);
+  expect(problems[0]).toContain(`city "${dir}"`);
+  expect(await shotsOutsideCity(dir, project, project.shots)).toEqual([]);
+});
+
+it("warns about an empty map and asks for it again", async () => {
+  const empty = await makeCity(dir, area, fakeNet([]).net, OVERPASS_URL);
+  expect(empty.warnings).toEqual([expect.stringContaining("no buildings and no roads")]);
+  const next = await makeCity(dir, area, fakeNet([TOWER]).net, "https://map.example/api");
+  expect(next.buildings.drawn).toBe(1);
+  expect(next.warnings).toEqual([]);
+});
+
+it("stops the downloads of the terrain after an error", async () => {
+  const wide = areaAround(`${CENTER.lat},${CENTER.lon}`, "3000");
+  let requests = 0;
+  const net: Net = {
+    ...fakeNet([]).net,
+    fetch: async () => {
+      requests += 1;
+      if (requests === 1) return new Response("", { status: 403 });
+      await new Promise((done) => setTimeout(done, 5));
+      return new Response(new Uint8Array(terrainTile(GROUND_M)));
+    },
+  };
+  await expect(loadTerrain(net, wide, dir)).rejects.toThrow("error 403");
+  await new Promise((done) => setTimeout(done, 300));
+  expect(requests).toBeLessThan(13);
+});
+
+it("gives the reason of a network problem", async () => {
+  const net: Net = {
+    ...fakeNet([]).net,
+    fetch: async () => {
+      throw new TypeError("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND map.example") });
+    },
+  };
+  await expect(download(net, "https://map.example/", 10)).rejects.toThrow("ENOTFOUND map.example");
+});
+
+it("uses an empty folder", async () => {
+  await mkdir(join(dir, "city"));
+  expect((await makeCity(dir, area, fakeNet([TOWER]).net, OVERPASS_URL)).buildings.drawn).toBe(1);
 });

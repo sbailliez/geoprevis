@@ -2,7 +2,7 @@ import { toRadians } from "../../src/core/angles.ts";
 import { cameraAt, horizontalFov } from "../../src/core/camera.ts";
 import { allDefinitions, definitionFor } from "../../src/core/catalog.ts";
 import { aboveSeaLevelM, moveBy } from "../../src/core/geo.ts";
-import type { CameraKey, Project } from "../../src/core/model.ts";
+import type { CameraKey, Project, Shot } from "../../src/core/model.ts";
 import { placementAt } from "../../src/core/motion.ts";
 
 /** A rectangle on the map in degrees. */
@@ -22,7 +22,8 @@ const MARGIN_M = 300;
 /** A camera and an object can move between A and B on a curve. */
 const MOMENTS = [0, 0.25, 0.5, 0.75, 1];
 
-type Point = { lat: number; lon: number };
+export type Place = { lat: number; lon: number };
+type Point = Place;
 
 export function areaAround(at: string, radius: string | undefined): Area {
   const [lat, lon, ...rest] = at.split(",").map((part) => (part.trim() ? Number(part) : Number.NaN));
@@ -61,6 +62,17 @@ export function areaOfShots(project: Project): Area {
   for (const { lat, lon } of points)
     if (!isPlace(lat, lon)) throw new Error("A shot is too near to a pole or to the 180° meridian");
   return area;
+}
+
+/** The positions of the cameras and the objects of a shot. */
+export function positionsOf(project: Project, shot: Shot): Place[] {
+  const definitions = allDefinitions(project);
+  return MOMENTS.flatMap((t) => [
+    cameraAt(shot, t),
+    ...shot.objects.map((object) =>
+      placementAt(object, t, shot.clipSeconds, definitionFor(object, definitions).definition.terminalMps),
+    ),
+  ]);
 }
 
 /** The terrain tiles end near the poles. */

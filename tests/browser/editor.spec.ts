@@ -236,6 +236,17 @@ test("draws an open city at true heights and with its credits", async ({ store }
   const data = await readFile(join(folders.exportDir, "1A_shot.json"), "utf8");
   expect(data).toContain("© OpenStreetMap contributors");
   expect(data).toContain("Terrain: Mapzen, U.S. Geological Survey, NOAA");
+
+  // This camera is 5 km north of the city and looks away from it. It sees only the plate.
+  const { project, revision } = await store.read();
+  const [first] = project.shots;
+  const outside = { ...camera, lat: CITY.lat + 0.045, pitch: -5 };
+  project.shots = [{ ...(first as (typeof project.shots)[number]), id: "9Z", cameraStart: outside }];
+  await store.write(project, revision);
+  const far = JSON.parse((await renderShots(store, folders, { json: true })).text);
+  expect(far.problems).toEqual([expect.stringContaining("9Z: a camera or an object is not in the area")]);
+  const facts = JSON.parse(await readFile(join(folders.exportDir, "9Z_shot.json"), "utf8"));
+  expect(facts.city.credits).toContain("© OpenStreetMap contributors");
 });
 
 test("exports complete images and the data, then shows the view again", async ({ editor, store }) => {

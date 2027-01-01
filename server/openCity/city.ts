@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { type Area, describeArea, Plane } from "./area.ts";
+import { dirname, join } from "node:path";
+import { subtract, type Vec3 } from "../../src/core/geo.ts";
+import type { Project, Shot } from "../../src/core/model.ts";
+import { type Area, describeArea, MAX_SIDE_M, type Place, Plane, positionsOf } from "./area.ts";
 import { type BuildingCount, drawBuildings } from "./buildings.ts";
 import { seaOf } from "./coast.ts";
 import type { Net } from "./download.ts";
@@ -15,7 +17,7 @@ import {
   TILE_M,
   type WaterBody,
 } from "./ground.ts";
-import { Mesh, toGlb } from "./mesh.ts";
+import { type Glb, Mesh, toGlb } from "./mesh.ts";
 import { loadMap, type MapData, readMap, type Shape } from "./osm.ts";
 import {
   cutPolygon,
@@ -74,7 +76,12 @@ export async function makeCity(
   net.log("Makes the city");
   const credits = `${MAP_CREDIT}; ${terrainCredit(area)}`;
   const plane = new Plane(area);
-  const { meshes, ...counts } = buildCity(readMap(map.elements, plane), plane, terrain.elevation);
+  const data = readMap(map.elements, plane);
+  const { meshes, ...counts } = buildCity(data, plane, terrain.elevation);
+  if (!data.buildings.length && !data.roads.length)
+    counts.warnings.push(
+      "The map has no buildings and no roads in this area. Make sure that the position is correct. If it is, the map server can have no data for it: set a different overpassUrl, and run the command again.",
+    );
 
   const temporary = join(projectDir, `.${CITY_DIR}-${randomUUID()}.tmp`);
   try {
@@ -113,6 +120,7 @@ async function isOldCity(folder: string): Promise<boolean> {
     throw error;
   }
   const names = await readdir(folder);
+  if (!names.length) return true;
   const known = names.every((name) =>
     /^(tile-(\d+-\d+|around)\.glb|tileset\.json|city\.json|\.DS_Store)$/.test(name),
   );
@@ -126,25 +134,45 @@ async function isOldCity(folder: string): Promise<boolean> {
   throw notOurs(folder);
 }
 
-/** Outside its area, an open city has only a plate without a true height. Other tilesets have no such file. */
-export async function checkInCity(
-  dir: string | undefined,
-  points: { lat: number; lon: number }[],
-): Promise<void> {
-  if (!dir) return;
+/** The area of an open city. Other tilesets have no such file. */
+async function areaOf(dir: string): Promise<Area | undefined> {
   let marker: (Partial<CityReport> & { madeBy?: unknown }) | null;
   try {
     marker = JSON.parse(await readFile(join(dir, MARKER), "utf8"));
   } catch {
-    return;
+    return undefined;
   }
-  const area = marker?.area;
-  if (marker?.madeBy !== MADE_BY || !area) return;
-  for (const { lat, lon } of points)
-    if (!(lat >= area.south && lat <= area.north && lon >= area.west && lon <= area.east))
+  return marker?.madeBy === MADE_BY ? marker.area : undefined;
+}
+
+const isIn = (area: Area, { lat, lon }: Place): boolean =>
+  lat >= area.south && lat <= area.north && lon >= area.west && lon <= area.east;
+
+const cityCommand = (dir: string): string => `npm run geoprevis -- city "${dirname(dir)}"`;
+
+/** Outside its area, an open city has only a plate without a true height. */
+export async function checkInCity(dir: string | undefined, points: Place[]): Promise<void> {
+  const area = dir && (await areaOf(dir));
+  if (!area) return;
+  for (const point of points)
+    if (!isIn(area, point)) {
+      const at = `${point.lat.toFixed(6)},${point.lon.toFixed(6)}`;
       throw new Error(
-        `${lat.toFixed(6)}, ${lon.toFixed(6)} is not in the area of the open city. Make the city again for a larger area.`,
+        `${at} is not in the area of the open city. Make a city for this place: ${cityCommand(dir)} --at ${at} --radius 1500\nThat area replaces the area of the other shots. The largest radius is ${MAX_SIDE_M / 2} m.`,
       );
+    }
+}
+
+/** A problem for each shot with a camera or an object outside the area of the open city. */
+export async function shotsOutsideCity(dir: string, project: Project, shots: Shot[]): Promise<string[]> {
+  const area = await areaOf(dir);
+  if (!area) return [];
+  return shots
+    .filter((shot) => !positionsOf(project, shot).every((point) => isIn(area, point)))
+    .map(
+      ({ id }) =>
+        `${id}: a camera or an object is not in the area of the open city, so its picture is not complete. Make the city again: ${cityCommand(dir)}`,
+    );
 }
 
 const notOurs = (folder: string): Error =>
@@ -292,6 +320,14 @@ function drawPier(pier: Polygon, ground: Ground, meshAt: MeshAt): boolean {
   return true;
 }
 
+/** The sphere around the box of a tile, from the center of the earth. */
+function sphereOf({ transform, box }: Glb): { center: Vec3; radius: number } {
+  const at = (i: number): number => transform[i] as number;
+  const [x = 0, y = 0, z = 0] = box;
+  const center = [0, 1, 2].map((k) => at(k) * x + at(4 + k) * y + at(8 + k) * z + at(12 + k));
+  return { center: center as unknown as Vec3, radius: Math.hypot(...box.slice(3)) };
+}
+
 async function writeTiles(
   dir: string,
   meshes: Map<string, Mesh>,
@@ -299,6 +335,7 @@ async function writeTiles(
   credits: string,
 ): Promise<number> {
   const children: object[] = [];
+  const boxes: { center: Vec3; radius: number }[] = [];
   let bytes = 0;
   for (const [key, mesh] of [...meshes].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!mesh.indices.length) continue;
@@ -306,6 +343,7 @@ async function writeTiles(
     const uri = `tile-${key}.glb`;
     await writeFile(join(dir, uri), glb.bytes);
     bytes += glb.bytes.length;
+    boxes.push(sphereOf(glb));
     children.push({
       transform: glb.transform,
       boundingVolume: { box: glb.box },
@@ -313,13 +351,14 @@ async function writeTiles(
       content: { uri },
     });
   }
-  const { south, west, north, east } = plane.area;
-  const radians = [west, south, east, north].map((degrees) => (degrees * Math.PI) / 180);
+  // The program loads nothing when the camera does not see the root. So the root contains each tile, also the plate.
+  const center = boxes.reduce((a, b) => (b.radius > a.radius ? b : a)).center;
+  const radius = Math.max(...boxes.map((box) => Math.hypot(...subtract(box.center, center)) + box.radius));
   const tileset = {
     asset: { version: "1.1" },
     geometricError: ROOT_ERROR_M,
     root: {
-      boundingVolume: { region: [...radians, -500, 9500] },
+      boundingVolume: { sphere: [...center, radius] },
       geometricError: ROOT_ERROR_M,
       refine: "ADD",
       children,

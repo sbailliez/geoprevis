@@ -73,7 +73,8 @@ geoprevis city <folder> --json
 geoprevis render <folder> --shot 1A --open-city --json
 ```
 
-- Make the shots first: the area comes from them. For a different area, add `--at <lat,lon> --radius <m>`. If a position is not in the area, make the city again.
+- Make the shots first: the area comes from them. If `render` gives a problem because a saved shot is not in the area, run `geoprevis city <folder>` again.
+- A new shot with `surface` at a new place has no area before you save it. Run `geoprevis city <folder> --at <lat,lon> --radius <m>` first. That area replaces the area of the other shots. After you save the shot, run `geoprevis city <folder>` without `--at` to get one area for all shots.
 - The command sends the area to public map servers. The answers stay in the project, so a second run sends nothing. Do not run it for many areas.
 - Keep the credits in the picture, and tell the user about them: `© OpenStreetMap contributors` and the terrain line.
 - A height can be an estimate. Read `docs/features/open-city.md` before you tell the user that a height is exact.

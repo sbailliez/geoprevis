@@ -22,13 +22,14 @@ export class BusyError extends Error {}
 
 /**
  * Gives a file of the cache, or downloads it. `read` checks the content: a file that is not correct does not go in
- * the cache.
+ * the cache. `keep` refuses a correct file that can have a better answer later.
  */
 export async function cached<T>(
   dir: string,
   name: string,
   read: (bytes: Buffer) => T,
   load: () => Promise<Buffer>,
+  keep: (value: T) => boolean = () => true,
 ): Promise<{ value: T; downloaded: boolean }> {
   const file = join(dir, name);
   let stored: Buffer | undefined;
@@ -39,13 +40,15 @@ export async function cached<T>(
   }
   if (stored) {
     try {
-      return { value: read(stored), downloaded: false };
+      const value = read(stored);
+      if (keep(value)) return { value, downloaded: false };
     } catch {
       // The file is damaged. The download below replaces it.
     }
   }
   const bytes = await load();
   const value = read(bytes);
+  if (!keep(value)) return { value, downloaded: true };
   await mkdir(dirname(file), { recursive: true });
   const temporary = `${file}.${randomUUID()}.tmp`;
   await writeFile(temporary, bytes);
@@ -80,7 +83,10 @@ export async function download(
       if (asked > 0) pause = Math.min(LONGEST_WAIT_S, asked);
     } catch (error) {
       if (!isTemporary(error)) throw error;
-      problem = (error as Error).message;
+      // fetch gives the reason of a network problem in `cause`.
+      const { message, cause } = error as Error & { cause?: { message?: string; code?: string } };
+      const reason = cause?.message || cause?.code;
+      problem = reason ? `${message} (${reason})` : message;
     }
     if (attempt === ATTEMPTS)
       throw new Error(`${host} did not answer after ${ATTEMPTS} attempts: ${problem}`);
