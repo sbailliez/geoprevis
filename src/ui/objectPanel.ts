@@ -1,7 +1,8 @@
 import { normalizeDegrees } from "../core/angles.ts";
 import { allDefinitions, definitionFor } from "../core/catalog.ts";
-import { aboveSeaLevelM, moveBy, seaLevelM } from "../core/geo.ts";
-import type { PlacedObject, Placement } from "../core/model.ts";
+import { addPoint, faceAlong, reshape, straighten } from "../core/editPath.ts";
+import { aboveSeaLevelM, type GeoPoint, moveBy, seaLevelM } from "../core/geo.ts";
+import { MAX_PATH_POINTS, type PlacedObject } from "../core/model.ts";
 import { feetToMeters, metersToFeet } from "../core/units.ts";
 import type { AppState } from "../state.ts";
 import { button, h, numberField, section } from "./dom.ts";
@@ -10,9 +11,15 @@ import type { Page, SurfaceHeight } from "./sidebar.ts";
 type Movement = "none" | PlacedObject["motion"];
 const MOVEMENTS: [Movement, string, string][] = [
   ["none", "Stays", "The object stays at A"],
-  ["steady", "Moves", "Constant speed from A to B"],
+  ["steady", "Moves", "Move from A to B"],
   ["fall", "Falls", "Fall from rest at A to the height of B"],
   ["arc", "Jumps", "Jump or throw from A to B in the time of the clip"],
+];
+const EASINGS: [NonNullable<PlacedObject["easing"]> | "", string][] = [
+  ["", "Constant"],
+  ["start", "Starts slowly"],
+  ["stop", "Stops slowly"],
+  ["both", "Starts and stops slowly"],
 ];
 const COMPASS = [
   { letter: "N", name: "north", bearing: 0, northM: 1, eastM: 0 },
@@ -37,15 +44,11 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
   problem.setAttribute("role", "alert");
 
   const atEnd = () => state.slot === "end" && state.object?.end !== undefined;
-  const current = (): Placement | undefined => (atEnd() ? state.object?.end : state.object?.start);
-  const change = (update: (place: Placement) => Placement): void => {
+  const change = (update: <T extends GeoPoint>(place: T) => T): void => {
     problem.textContent = "";
-    state.editObject((object) => {
-      if (state.slot === "end" && object.end) object.end = update(object.end);
-      else object.start = update(object.start);
-    });
+    state.editPlace(update);
   };
-  const surfaceAt = (place: Placement): number | null => {
+  const surfaceAt = (place: GeoPoint): number | null => {
     const surface = surfaceHeight(place);
     problem.textContent =
       surface === undefined
@@ -60,6 +63,7 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
     problem.textContent = "";
     if (movement === "none") {
       state.editObject((o) => {
+        straighten(o);
         delete o.end;
         o.motion = "steady";
       });
@@ -72,8 +76,9 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
       end = { ...end, heightM: surface };
     }
     state.editObject((o) => {
+      if (movement !== "steady") straighten(o);
       o.motion = movement;
-      o.end = end;
+      o.end = o.end ? { ...o.end, heightM: end.heightM } : end;
     });
     // The next step is to move the object to its end.
     if (!object.end) state.goTo("end");
@@ -82,6 +87,51 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
     movement,
     item: button(text, help, () => setMovement(movement)),
   }));
+
+  const easing = h("select", { ariaLabel: "Speed of the object" });
+  easing.append(...EASINGS.map(([value, text]) => h("option", { value, textContent: text })));
+  easing.addEventListener("change", () => {
+    const [value] = EASINGS.find(([own]) => own === easing.value) ?? [""];
+    state.editObject((object) => {
+      if (value) object.easing = value;
+      else delete object.easing;
+    });
+    // With the focus here, the letter keys change this list and do not move the camera.
+    easing.blur();
+  });
+  const addPointButton = button(
+    "+ Add point",
+    "Add a point to the path at the time of the timeline. At A or B, it goes to the middle",
+    () => {
+      let point = 0;
+      state.editObject((object) => {
+        point = addPoint(object, state.t);
+      });
+      state.selectPoint(point);
+    },
+  );
+  const pointButtons = h("div", { className: "chips" });
+  const path = h(
+    "div",
+    {},
+    h("div", { className: "field" }, h("span", { textContent: "Speed" }), easing),
+    h("div", { className: "field" }, h("span", { textContent: "Path" }), pointButtons),
+  );
+  const removePoint = button("Remove point", "Remove this point from the path", () => {
+    const { point } = state;
+    if (point === undefined) return;
+    state.editObject((object) =>
+      reshape(object, (o) => {
+        const via = o.via?.toSpliced(point, 1);
+        if (via?.length) o.via = via;
+        else delete o.via;
+      }),
+    );
+    state.goTo(state.slot);
+  });
+  const face = button("Face the path", "Turn the front of the object to where it goes", () =>
+    state.editObject((object) => faceAlong(object)),
+  );
 
   let step = 1;
   const steps = STEPS_M.map((meters) => ({
@@ -124,13 +174,12 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
   const yaw = numberField(
     "Faces",
     { min: 0, max: 359, step: 1, unit: "°", name: "Object direction, 0 = north" },
-    (value) => change((place) => ({ ...place, yaw: normalizeDegrees(value) })),
+    (value) => change((place) => ("yaw" in place ? { ...place, yaw: normalizeDegrees(value) } : place)),
   );
-  const sameHeight = button("Same height as A", "Copy the height of A to B", () =>
-    state.editObject((object) => {
-      if (object.end) object.end.heightM = object.start.heightM;
-    }),
-  );
+  const sameHeight = button("Same height as A", "Copy the height of A to this position", () => {
+    const heightM = state.object?.start.heightM;
+    if (heightM !== undefined) change((place) => ({ ...place, heightM }));
+  });
   const where = h("h3");
   const editor = h(
     "div",
@@ -141,6 +190,7 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
       h("span", { textContent: "Motion" }),
       h("div", { className: "segments" }, ...movements.map((m) => m.item)),
     ),
+    path,
     where,
     h(
       "div",
@@ -161,11 +211,13 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
       "div",
       { className: "row" },
       button("Put on surface", "Move the object to the surface of the city below it", () => {
-        const place = current();
+        const { place } = state;
         const surface = place ? surfaceAt(place) : null;
         if (surface !== null) change((p) => ({ ...p, heightM: surface }));
       }),
       sameHeight,
+      face,
+      removePoint,
     ),
     problem,
   );
@@ -212,14 +264,33 @@ export function objectPanel(state: AppState, surfaceHeight: SurfaceHeight, openT
         editor.hidden = !object || type !== undefined;
         const movement = object?.end ? object.motion : "none";
         for (const { movement: own, item } of movements) item.ariaPressed = `${own === movement}`;
-        where.textContent = !object?.end ? "Position" : atEnd() ? "Position at B" : "Position at A";
-        sameHeight.hidden = !atEnd();
+        const { point } = state;
+        const onPoint = point !== undefined;
+        const end = atEnd() ? "Position at B" : "Position at A";
+        where.textContent = onPoint ? `Position of point ${point + 1}` : object?.end ? end : "Position";
+        sameHeight.hidden = !atEnd() && !onPoint;
+        path.hidden = movement !== "steady";
+        easing.value = object?.easing ?? "";
+        const points = object?.via ?? [];
+        addPointButton.disabled = points.length >= MAX_PATH_POINTS;
+        pointButtons.replaceChildren(
+          ...points.map((_, i) => {
+            const item = button(`${i + 1}`, `Go to point ${i + 1}`, () => state.selectPoint(i));
+            item.ariaLabel = item.title;
+            item.ariaPressed = `${i === point}`;
+            return item;
+          }),
+          addPointButton,
+        );
+        removePoint.hidden = !onPoint;
+        yaw.element.hidden = onPoint;
+        face.hidden = onPoint || !points.length;
       }
       compass.style.setProperty("--turn", `${-state.view.heading}deg`);
-      const place = current();
+      const { place } = state;
       if (place) {
         height.show(metersToFeet(aboveSeaLevelM(place)));
-        yaw.show(place.yaw);
+        if (place.yaw !== undefined) yaw.show(place.yaw);
       }
     },
   };

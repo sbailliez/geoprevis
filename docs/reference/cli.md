@@ -70,9 +70,11 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 | --- | --- |
 | `--at <forward,right,up>` | Position A, in meters from camera A. It is necessary for a new object |
 | `--to <forward,right,up>` | Position B, in meters from camera A. `none` removes the movement |
-| `--speed <speed> --direction <direction>` | Calculates position B from the length of the clip |
+| `--speed <speed> --direction <direction>` | Calculates position B from the length of the clip. With `--easing`, this is the highest speed |
+| `--via <forward,right,up>` | A point between A and B, in meters from camera A. Write it one time for each point, in sequence. The new list replaces the old one, and `none` removes all points |
+| `--easing start`, `stop` or `both` | [A slow start or stop](../features/movement-and-gravity.md#start-and-stop-slowly). `none` gives a constant speed |
 | `--motion steady`, `fall` or `arc` | [The movement](../features/movement-and-gravity.md). A fall without `--to` goes to the surface below |
-| `--facing <direction>` | The front of the object. Without it, a new object that moves looks where it goes |
+| `--facing <direction>` | The front of the object. Without it, a new object that moves looks where it goes. With points, this is the direction at A, and the object keeps its angle to the path |
 | `--label <text>` | The name in the panel |
 | `--remove` | Removes the object |
 
@@ -86,6 +88,12 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 ```sh
 npm run -s geoprevis -- shot my-film 1A --camera 40.7061,-73.9969,surface+1.7 --heading 300 --pitch -2
 npm run -s geoprevis -- object my-film 1A aw139 --at 120,-40,40 --speed 60kn --direction right
+```
+
+With points, `--direction` is the direction from the last point to B. The length of the complete path then agrees with `--speed`. `--via` and `--easing` are only for the motion `steady`: a change to a fall or a jump removes them.
+
+```sh
+npm run -s geoprevis -- object my-film 1A taxi --at 20,-4,surface --via 50,-4,surface --via 60,6,surface --to 60,40,surface --easing start
 ```
 
 ### The Answer

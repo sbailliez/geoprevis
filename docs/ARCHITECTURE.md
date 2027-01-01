@@ -58,6 +58,10 @@ Cesium waits for some tiles that contain nothing, and then a large area stays co
 
 A type is data: a size, speeds and a list of parts. `solids.ts` makes closed solids from cross-sections, and `shapes*.ts` uses them for people, road vehicles, trains, aircraft and ships. `src/scene/objects.ts` draws opaque and transparent parts separately, and it draws a line only on sharp edges.
 
+## Movement
+
+`placementAt` in `src/core/motion.ts` gives the position of an object at each time. The editor, the export, the report and the commands all use it. `src/core/path.ts` makes the curve of a path with points and keeps it until a point changes. `src/core/easing.ts` has the slow start and stop, and `src/core/editPath.ts` changes a path.
+
 ## Export
 
 `src/scene/capture.ts` sets the scene to the size of the frame format with a fixed level of detail. `src/core/frame.ts` has the sizes. It waits until no tile is missing, and takes the picture without the labels. Then it puts each setting back. `src/core/exportShot.ts` calculates the data. A browser test compares the pixels of the guide with the position in the data.

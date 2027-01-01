@@ -49,11 +49,15 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 - To change an object, give its id, for example `bus-1`. The command changes only the options that you give.
 - To make a variation of a shot, use `geoprevis shot <folder> 1A --copy 1B --lens 85`. The other options change the copy. `--rename <new id>` changes the id, and `--position 1` puts the shot first in the list. Exported files keep the old id: tell the user.
 - `--speed` with `--direction` calculates position B. The height stays the same, but an object that you put on `surface` in the same command stays on the surface. For a different height, use `--to`.
+- For a curve, add `--via <forward,right,up>` for each point between A and B, in sequence. `--speed` then sets the length of the complete path, and `--direction` is the direction from the last point to B. A new list replaces the old one, and `--via none` removes it.
+- For a slow start or stop, use `--easing start`, `stop` or `both`. `--speed` is then the highest speed. `--via` and `--easing` are only for the motion `steady`.
+- With points, `--facing` is the direction at A, and the object keeps its angle to the path. Without it, the front looks where the object goes.
+- The acceleration and the turn in the notes have no limit. Tell the user the numbers if they are high: 1 g is the acceleration of a fall.
 - For a fall, use `--motion fall`. Without `--to`, the object falls to the surface below it. For a jump or a throw, use `--motion arc --to <forward,right,up>`.
 
 - All shots have one frame format: `16:9`, `9:16`, `2.39:1`, `1:1` or `4:5`. `geoprevis frame <folder> 9:16` changes it for the complete project. Do this only when the user asks, then run `check`, because an object can now be outside the frame.
 - `geoprevis surface <folder> <shot> 30,-4 80,-30` gives the height of the city at each position (forward,right) and changes nothing. Use it to find a street or a clear path. One command can have many positions and makes one root request.
-- `track` in the JSON answer gives the position and the part in the frame at 5 times of the clip. The exported images show only A and B.
+- `track` in the JSON answer gives the position and the part in the frame at 5 times of the clip. For an object with `via` or `easing`, `positions` gives 25 positions. The exported images show only A and B.
 
 ## Limits
 

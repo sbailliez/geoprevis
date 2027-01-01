@@ -20,6 +20,7 @@ import { FRAMES, type FrameFormat, frameOf } from "../core/frame.ts";
 import type { GeoPoint } from "../core/geo.ts";
 import type { CameraKey, Shot } from "../core/model.ts";
 import { placementAt } from "../core/motion.ts";
+import { pathLine } from "../core/path.ts";
 import type { AppState, Detail } from "../state.ts";
 import { type CaptureCamera, captureWith } from "./capture.ts";
 import { ObjectRenderer, type VisibleObject } from "./objects.ts";
@@ -242,11 +243,11 @@ export class Scene {
     const { project, shot, showAllPaths } = this.state;
     const { entities } = this.viewer;
     entities.removeAll();
-    const path = (a: GeoPoint, b: GeoPoint, css: string, dashed: boolean): void => {
+    const path = (points: GeoPoint[], css: string, dashed: boolean): void => {
       const material = Color.fromCssColorString(css);
       entities.add({
         polyline: {
-          positions: [position(a), position(b)],
+          positions: points.map(position),
           width: 2.5,
           material: dashed ? new PolylineDashMaterialProperty({ color: material, dashLength: 14 }) : material,
         },
@@ -269,17 +270,21 @@ export class Scene {
     for (const item of showAllPaths ? project.shots : shot ? [shot] : []) {
       const current = item.id === shot?.id;
       if (item.cameraEnd) {
-        path(item.cameraStart, item.cameraEnd, current ? "#22d3ee" : "#7dd3fc", true);
+        path([item.cameraStart, item.cameraEnd], current ? "#22d3ee" : "#7dd3fc", true);
         label(item.cameraStart, current ? "CAM A" : item.id, "#22d3ee");
         if (current) label(item.cameraEnd, "CAM B", "#f472b6");
       } else if (!current) label(item.cameraStart, item.id, "#cbd5e1");
       for (const object of item.objects) {
         if (!object.end) continue;
-        path(object.start, object.end, "#a3e635", false);
+        path(pathLine(object), "#a3e635", false);
         if (current) {
           // An object stands above its point, so its label is below.
           label(object.start, `${object.label} A`, "#a3e635", 16);
           label(object.end, `${object.label} B`, "#fde047", 16);
+          const selected = object.id === this.state.objectId ? this.state.point : undefined;
+          object.via?.forEach((at, i) => {
+            label(at, `${i + 1}`, i === selected ? "#ffffff" : "#a3e635", 16);
+          });
         }
       }
     }

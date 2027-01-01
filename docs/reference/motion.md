@@ -17,8 +17,35 @@ buses, trains, aircraft, boats and ships are in `src/core/catalogVehicles.ts`. T
   The object stops at the height of B. If the clip is too short, it stays in the air and the tool shows a warning.
 - **arc** has no air resistance. The clip length sets the vertical launch speed: `rise / t + g·t / 2`.
 - **steady** shows a warning when an object with a terminal speed goes down steeply and more slowly than it can fall.
+  With points, it examines each leg of the path.
 - A ground object shows its distance to the highest city surface at its position. Below a roof, a bridge or a tree, the
   highest surface is not the ground.
+
+## Path With Points
+
+- The path is a centripetal Catmull-Rom curve through A, each point and B, in meters to the east and to the north. Points on
+  a line give a straight line.
+- The height never goes above or below the 2 ends of a leg, because its slope at a point is the harmonic mean of the slopes
+  before and after it. At a highest or a lowest point, the slope is 0.
+- At a point between a steep leg and a level leg, the level part of the tangent is at most 2 times the level slope of the
+  slower leg. Thus a vertical takeoff or landing stays vertical, and the path has a corner at its point. This limit does not
+  change a path with no height difference.
+- The object moves by the true length of the curve, from 32 samples for each leg. Without a slow start or stop, its speed is
+  constant.
+- The direction is the direction of travel plus an angle. The angle at A is `yaw` of A minus the direction of travel at A, and
+  B is the same. Between them, the angle changes with the distance. On a vertical part, the object keeps its direction.
+- The force to the side is `v² / r`, where `r` is the radius of the curve from above.
+
+## Slow Start and Stop
+
+- A ramp takes one third of the clip. Its speed is `v · (3x² − 2x³)`, where `x` goes from 0 to 1 during the ramp and `v` is
+  the highest speed. The acceleration thus starts at 0 and ends at 0.
+- In a ramp, the object goes half as far as at full speed. The highest speed is thus `L / (T · 5/6)` with one ramp and
+  `L / (T · 2/3)` with two, where `L` is the length of the path and `T` is the length of the clip.
+- The highest acceleration is `1.5 · v / (T / 3)`, in the middle of the ramp.
+
+This project has no source for the highest acceleration or the tightest turn of a type. Thus the editor gives these numbers
+as facts and not as warnings.
 
 ## Speeds
 

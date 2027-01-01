@@ -105,6 +105,34 @@ describe("export data", () => {
     expect(google.visibilityNote).toContain("Google does not permit");
   });
 
+  it("gives the curve of a path with points and a slow start", () => {
+    const via = [moveBy(start, 30, 20), moveBy(start, 30, 60)];
+    const end = { ...moveBy(start, 0, 80), yaw: 90 };
+    const moving = { ...person, motion: "steady", via, easing: "start", end } as const;
+    const { objects, moments } = data(shot({ objects: [moving] }));
+    const [object] = objects;
+    expect(object?.pathLengthM).toBeGreaterThan(90);
+    expect(object?.averageSpeedMps).toBeCloseTo((object?.pathLengthM ?? 0) / 4, 1);
+    expect(object?.highestSpeedMps).toBeCloseTo((object?.averageSpeedMps ?? 0) * 1.2, 1);
+    expect(object).toMatchObject({ easing: "start", via });
+    expect(object?.via?.[0]?.seconds).toBeGreaterThan(1);
+    expect(object?.positions).toHaveLength(25);
+    expect(object?.positions?.at(-1)?.seconds).toBe(4);
+    expect(object?.positions?.at(-1)?.place.lon).toBeCloseTo(end.lon, 6);
+    expect(object?.positions?.at(-1)?.frame?.xPercent).toBe(moments[1]?.objects[0]?.frame?.xPercent);
+    const high = data(shot({ objects: [moving] }), "9:16");
+    expect(high.objects[0]?.positions?.at(-1)?.frame?.xPercent).toBe(
+      high.moments[1]?.objects[0]?.frame?.xPercent,
+    );
+  });
+
+  it("has no list of positions for a straight path at a constant speed", () => {
+    const end = { ...moveBy(start, 0, 8), yaw: 90 };
+    const [object] = data(shot({ objects: [{ ...person, motion: "steady", end }] })).objects;
+    expect(object).toMatchObject({ pathLengthM: 8, highestSpeedMps: 2 });
+    expect(Object.keys(object ?? {})).not.toContain("positions");
+  });
+
   it("tells when an object is outside the frame or behind the camera", () => {
     const at = (north: number, east: number) => {
       const place = { ...moveBy(camera, north, east), yaw: 0 };

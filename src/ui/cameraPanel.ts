@@ -110,7 +110,7 @@ function momentCard(state: AppState, slot: Slot, letter: string, name: string): 
       const { shot, view } = state;
       const camera = slot === "end" ? shot?.cameraEnd : shot?.cameraStart;
       const shown = camera !== undefined && sameView(view, camera);
-      const active = state.slot === slot;
+      const active = state.slot === slot && state.point === undefined;
       // Between A and B the view is different from both cameras, but you did not change it.
       const changed =
         active && !shown && !state.playing && !state.flying && state.t === (slot === "end" ? 1 : 0);

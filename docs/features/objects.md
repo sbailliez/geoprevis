@@ -27,11 +27,11 @@ A ground object, such as a car, goes to the point that you click. An aircraft st
 - **0.1 m, 1 m, 10 m** set the distance of each click.
 - **Faces** turns the front of the object to a compass direction.
 - **Put on surface** moves the object to the highest surface of the city at its position. The city below the object must be visible in the picture.
-- **Same height as A** copies the height. It is visible only at B.
+- **Same height as A** copies the height. It is visible at B and at a point of the path.
 
 N is true north. A street grid can have a different direction: in Manhattan, the avenues point approximately 29° to the east of north.
 
-If an object moves, the title shows **Position at A** or **Position at B**. Select the card A or B at the top of the panel to change the other position.
+If an object moves, the title shows **Position at A** or **Position at B**. Select the card A or B at the top of the panel to change the other position. An object can also go through [points between A and B](movement-and-gravity.md#points-on-the-path).
 
 ## Shapes
 

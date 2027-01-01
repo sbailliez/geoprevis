@@ -1,6 +1,16 @@
-import { lerp, lerpDegrees } from "./angles.ts";
+import { lerp, lerpDegrees, normalizeDegrees, toRadians } from "./angles.ts";
+import {
+  type Easing,
+  easedProgress,
+  highestAcceleration,
+  highestFactor,
+  lowestFactor,
+  speedFactor,
+  timeOfProgress,
+} from "./easing.ts";
 import { distanceM } from "./geo.ts";
 import type { ObjectDefinition, PlacedObject, Placement } from "./model.ts";
+import { type Curve, curveOf, pathLengthM, pathPoints } from "./path.ts";
 import { metersPerSecondToMph, metersToFeet } from "./units.ts";
 
 /** Standard gravity, in m/s². */
@@ -9,7 +19,7 @@ const STILL_M = 0.05;
 /** A calculated speed can differ from a limit by a small rounding error. */
 const ROUNDING = 1.001;
 
-type Path = Pick<PlacedObject, "start" | "end" | "motion">;
+type Path = Pick<PlacedObject, "start" | "end" | "motion" | "via" | "easing">;
 type MotionLimits = Pick<
   ObjectDefinition,
   "name" | "speeds" | "slowestMps" | "climbMps" | "sinkMps" | "terminalMps"
@@ -55,7 +65,23 @@ export function placementAt(path: Path, t: number, clipSeconds: number, terminal
     const speed = launchSpeed(b.heightM - a.heightM, clipSeconds);
     return { ...between(a, b, t), heightM: a.heightM + speed * seconds - (GRAVITY * seconds ** 2) / 2 };
   }
-  return between(a, b, t);
+  const progress = easedProgress(t, path.easing);
+  const curve = curveOf(path);
+  return curve ? onCurve(curve, a, b, progress) : between(a, b, progress);
+}
+
+/** The front keeps its angle to the path. This angle goes from its value at A to its value at B. */
+function onCurve(curve: Curve, a: Placement, b: Placement, progress: number): Placement {
+  const { lat, lon, heightM, direction } = curve.at(progress * curve.lengthM);
+  const [first, last] = [curve.samples[0]?.direction ?? 0, curve.samples.at(-1)?.direction ?? 0];
+  const angle = lerpDegrees(a.yaw - first, b.yaw - last, progress);
+  return { lat, lon, heightM, yaw: normalizeDegrees(direction + angle) };
+}
+
+/** The part of the clip at which the object goes through a point. The first point between A and B is 0. */
+export function pointTime(path: Path, index: number): number {
+  const curve = curveOf(path);
+  return curve ? timeOfProgress((curve.pointsAlongM[index + 1] ?? 0) / curve.lengthM, path.easing) : 0;
 }
 
 const between = (a: Placement, b: Placement, t: number): Placement => ({
@@ -73,19 +99,114 @@ export interface MotionNote {
 const mph = (speed: number): string => `${metersPerSecondToMph(speed).toFixed(1)} mph`;
 const note = (text: string, warning = false): MotionNote => ({ text, warning });
 
-/** Compares a speed with the known speeds of the object. */
-export function describeSpeed(speed: number, limits: MotionLimits): MotionNote | null {
+/** Compares a speed with the known speeds of the object. With easing, the lowest speed is different. */
+export function describeSpeed(speed: number, limits: MotionLimits, lowest = speed): MotionNote | null {
   const { speeds, name, slowestMps } = limits;
   const fastest = speeds.at(-1);
   if (!fastest) return null;
-  if (slowestMps !== undefined && speed * ROUNDING < slowestMps) {
-    return note(`too slow to fly, minimum ${mph(slowestMps)}`, true);
+  if (slowestMps !== undefined && lowest * ROUNDING < slowestMps) {
+    const when = speed * ROUNDING < slowestMps ? "" : " at its lowest speed";
+    return note(`too slow to fly${when}, minimum ${mph(slowestMps)}`, true);
   }
   if (speed > fastest.maxMps * ROUNDING)
     return note(`too fast for ${name}, maximum ${mph(fastest.maxMps)}`, true);
   const match = speeds.find((s) => speed <= s.maxMps * ROUNDING);
   if (!match) return null;
   return note(speed * ROUNDING < match.minMps ? `slower than ${match.name}` : match.name);
+}
+
+interface SteadyFacts {
+  lengthM: number;
+  averageMps: number;
+  highestMps: number;
+  lowestMps: number;
+  climbMps: number;
+  sinkMps: number;
+  /** The curve of the path, seen from above. It is absent for a straight path. */
+  turn?: { radiusM: number; sideMps2: number };
+}
+
+const factsOfCurve = new WeakMap<Curve, { key: string; facts: SteadyFacts }>();
+
+/** The length of the path and the speeds on it, for an object that moves with the motion "steady". */
+export function steadyFacts(path: Path, clipSeconds: number): SteadyFacts {
+  const { start, end, easing } = path;
+  const lengthM = pathLengthM(path);
+  const averageMps = lengthM / clipSeconds;
+  const highestMps = averageMps * highestFactor(easing);
+  const lowestMps = averageMps * lowestFactor(easing);
+  const facts = { lengthM, averageMps, highestMps, lowestMps };
+  const curve = curveOf(path);
+  if (!curve) {
+    const climb = (((end?.heightM ?? start.heightM) - start.heightM) / clipSeconds) * highestFactor(easing);
+    return { ...facts, climbMps: climb, sinkMps: -climb };
+  }
+  const key = `${clipSeconds} ${easing}`;
+  const known = factsOfCurve.get(curve);
+  if (known?.key === key) return known.facts;
+  const found = { ...facts, ...extremes(curve, averageMps, easing) };
+  factsOfCurve.set(curve, { key, facts: found });
+  return found;
+}
+
+function extremes(curve: Curve, averageMps: number, easing: Easing) {
+  let [climbMps, sinkMps, radiusM, sideMps2] = [0, 0, Infinity, 0];
+  curve.samples.forEach((to, i) => {
+    const from = curve.samples[i - 1];
+    const stepM = from ? to.alongM - from.alongM : 0;
+    if (!from || stepM <= 0) return;
+    const progress = (from.alongM + to.alongM) / 2 / curve.lengthM;
+    const speed = averageMps * speedFactor(timeOfProgress(progress, easing), easing);
+    const rise = Math.max(-1, Math.min(1, (to.heightM - from.heightM) / stepM));
+    climbMps = Math.max(climbMps, speed * rise);
+    sinkMps = Math.max(sinkMps, -speed * rise);
+    const level = Math.sqrt(1 - rise ** 2);
+    const turn = toRadians(Math.abs(to.direction - from.direction));
+    if (turn === 0) return;
+    radiusM = Math.min(radiusM, (level * stepM) / turn);
+    sideMps2 = Math.max(sideMps2, (speed ** 2 * level * turn) / stepM);
+  });
+  return { climbMps, sinkMps, turn: { radiusM, sideMps2 } };
+}
+
+/** The highest drop in which each leg of the path goes more down than to the side. */
+function steepDrop(path: Path): number {
+  let [drop, highest] = [0, 0];
+  const points = pathPoints(path);
+  points.forEach((to, i) => {
+    const from = points[i - 1];
+    if (!from) return;
+    const down = from.heightM - to.heightM;
+    drop = down > distanceM(from, { ...to, heightM: from.heightM }) ? drop + down : 0;
+    highest = Math.max(highest, drop);
+  });
+  return highest;
+}
+
+const EASING_TEXT = {
+  start: "accelerates",
+  stop: "brakes",
+  both: "accelerates and brakes",
+} as const;
+const ON_THE_SPOT_M = 0.5;
+/** A larger radius is almost a straight line. */
+const STRAIGHT_RADIUS_M = 10_000;
+
+/** The facts that have no limit with a source: the acceleration and the turn. */
+function describeForces(facts: SteadyFacts, easing: Easing, clipSeconds: number): MotionNote[] {
+  const notes: MotionNote[] = [];
+  const g = (mps2: number): string => `${(mps2 / GRAVITY).toFixed(2)} g`;
+  if (easing) {
+    const acceleration = highestAcceleration(easing, facts.averageMps, clipSeconds);
+    notes.push(note(`${EASING_TEXT[easing]} with ${g(acceleration)} at most`));
+  }
+  const { radiusM, sideMps2 } = facts.turn ?? { radiusM: Infinity, sideMps2: 0 };
+  if (radiusM < ON_THE_SPOT_M) notes.push(note("turns almost on the spot"));
+  else if (radiusM < STRAIGHT_RADIUS_M)
+    notes.push(
+      note(`tightest turn has a radius of ${radiusM.toFixed(0)} m, ${g(sideMps2)} to the side at most`),
+    );
+  return notes;
 }
 
 /** The facts about the movement of an object: speed, comparison with the usual speeds, and gravity. */
@@ -111,27 +232,28 @@ export function describeMotion(path: Path, limits: MotionLimits, clipSeconds: nu
     return [note(`launch at ${mph(launch)}, top ${metersToFeet(top).toFixed(0)} ft above A`)];
   }
 
-  if (distanceM(start, end) < STILL_M) return [];
-  const speed = distanceM(start, end) / clipSeconds;
-  const notes = [note(`${distanceM(start, end).toFixed(0)} m at ${mph(speed)}`)];
-  const comparison = describeSpeed(speed, limits);
+  const facts = steadyFacts(path, clipSeconds);
+  const { lengthM, averageMps, highestMps, lowestMps, climbMps, sinkMps } = facts;
+  const { easing } = path;
+  if (lengthM < STILL_M) return [];
+  const speeds = easing ? `up to ${mph(highestMps)}, average ${mph(averageMps)}` : mph(averageMps);
+  const notes = [note(`${lengthM.toFixed(0)} m at ${speeds}`)];
+  const comparison = describeSpeed(highestMps, limits, lowestMps);
   if (comparison) notes.push(comparison);
-  const vertical = -drop / clipSeconds;
-  if (limits.climbMps !== undefined && vertical > limits.climbMps) {
-    notes.push(note(`climbs at ${mph(vertical)}, maximum ${mph(limits.climbMps)}`, true));
+  if (limits.climbMps !== undefined && climbMps > limits.climbMps) {
+    notes.push(note(`climbs at ${mph(climbMps)}, maximum ${mph(limits.climbMps)}`, true));
   }
-  if (limits.sinkMps !== undefined && -vertical > limits.sinkMps) {
-    notes.push(note(`sinks at ${mph(-vertical)}, maximum ${mph(limits.sinkMps)}`, true));
+  if (limits.sinkMps !== undefined && sinkMps > limits.sinkMps) {
+    notes.push(note(`sinks at ${mph(sinkMps)}, maximum ${mph(limits.sinkMps)}`, true));
   }
   // A body in the air cannot go down slowly and steeply. Only its terminal speed is a constant speed.
-  if (limits.terminalMps !== undefined && drop > 2 && drop > level && -vertical < limits.terminalMps * 0.8) {
-    notes.push(
-      note(
-        `goes down at a constant speed, a fall takes ${fallSeconds(drop, limits.terminalMps).toFixed(1)} s`,
-        true,
-      ),
-    );
+  const steepM = steepDrop(path);
+  if (limits.terminalMps !== undefined && steepM > 2 && sinkMps < limits.terminalMps * 0.8) {
+    const how = easing ? "goes down more slowly than a fall" : "goes down at a constant speed";
+    const seconds = fallSeconds(steepM, limits.terminalMps).toFixed(1);
+    notes.push(note(`${how}, a fall takes ${seconds} s`, true));
   }
+  notes.push(...describeForces(facts, easing, clipSeconds));
   return notes;
 }
 

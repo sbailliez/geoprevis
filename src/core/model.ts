@@ -100,7 +100,9 @@ export const ObjectDefinition = z.strictObject({
   shape: z.strictObject({ kind: z.literal("parts"), parts: z.array(Part).min(1).max(200) }),
 });
 
-export const PlacedObject = z.strictObject({
+export const MAX_PATH_POINTS = 20;
+
+const ObjectFields = z.strictObject({
   id: Id,
   label: z.string().min(1).max(80),
   definitionId: Id,
@@ -110,7 +112,16 @@ export const PlacedObject = z.strictObject({
   end: Placement.optional(),
   /** steady: constant speed. fall: gravity from rest at A. arc: a jump or a throw from A to B. */
   motion: z.enum(["steady", "fall", "arc"]).default("steady"),
+  /** Points that the object goes through between A and B, in this sequence. */
+  via: z.array(z.strictObject(Point)).max(MAX_PATH_POINTS).optional(),
+  /** Without it, the speed is constant. start: from rest. stop: to rest. */
+  easing: z.enum(["start", "stop", "both"]).optional(),
 });
+
+export const PlacedObject = ObjectFields.refine(
+  ({ end, motion, via, easing }) => (!via?.length && !easing) || (end && motion === "steady"),
+  { message: 'Only an object with an end and the motion "steady" can have via or easing' },
+);
 
 export const Shot = z.strictObject({
   id: Id,

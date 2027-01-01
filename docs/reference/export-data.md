@@ -58,5 +58,9 @@ To convert to pixels, multiply `xPercent` by `widthPx` / 100 and `yPercent` by `
 | `id`, `label`, `type`, `category` | Which object it is                                                                        |
 | `sizeM`                           | True size in meters                                                                       |
 | `motion`                          | `none`, `steady`, `fall` or `arc`                                                         |
-| `averageSpeedMps`                 | Distance from A to B divided by the length of the clip                                    |
+| `averageSpeedMps`                 | Length of the path divided by the length of the clip. For a fall or an arc, it is the distance from A to B |
+| `highestSpeedMps`, `pathLengthM`  | The highest speed and the length of the curve. Only for `steady`                          |
+| `via`                             | The points between A and B, each with `aboveSeaLevelM` and the time in `seconds` at which the object is there |
+| `easing`                          | `start`, `stop` or `both` for a slow start or stop. Without it, the speed is constant     |
+| `positions`                       | The `place` and the center in the `frame` at 25 equal times from A to B. Only for an object with `via` or `easing`. All other `steady` objects go straight at a constant speed |
 | `motionNotes`                     | The lines about the movement that the editor shows. `warning` is `true` for a line with ⚠ |

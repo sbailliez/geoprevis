@@ -253,7 +253,7 @@ The tool calculates the correct path from the data file. It then moves each fram
 
 - If the object moves mostly up or down, measure from the top and add `--vertical`.
 - If the shot has more than one object, add `--object <id>`. The data file has the IDs.
-- The clip must have the length of the shot. The object must not stop or go back, so the tool is not for a jump or for a fall that ends before the clip.
+- The clip must have the length of the shot. The object must not go back in the frame, so the tool is not for a jump or for a path that turns back. It follows the curve and the slow start or stop of the shot.
 
 ### Step 5: Compare
 
