@@ -49,7 +49,7 @@ function object(
   const definition = BUILT_IN_OBJECTS.find((d) => d.id === definitionId);
   if (!definition) throw new Error(`No type ${definitionId}`);
   const { name, sizeM } = definition;
-  const id = `${definitionId}-${start[0]}-${start[1]}`.replaceAll(/[^A-Za-z0-9_-]/g, "");
+  const id = `${definitionId}-1`;
   return {
     id,
     label: name,
@@ -131,6 +131,9 @@ async function main(): Promise<void> {
       ["2A_pov.jpg", "export-city.jpg"],
       ["2A_start_guide.jpg", "export-guide.jpg"],
       ["3A_start_guide.jpg", "ships.jpg"],
+      ["1A_start_guide.jpg", "frame-a.jpg"],
+      ["1A_end_guide.jpg", "frame-b.jpg"],
+      ["1A_shot.json", "example-shot.json"],
     ] as const)
       await copyFile(join(exportDir, from), join(ASSETS, to));
   } finally {

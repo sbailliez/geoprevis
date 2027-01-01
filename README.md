@@ -3,10 +3,12 @@
   <h1>geoprevis</h1>
   <p>
     Frame storyboard shots in a real 3D city.<br />
-    Put objects of the correct size in the scene, move them from A to B, and know that the shot is possible.
+    Put objects of the correct size in the scene, move them from A to B, and know that the shot is possible.<br />
+    Then give the frames to Nano Banana and Veo.
   </p>
   <p>
     <a href="#about">About</a> &middot;
+    <a href="#reference-frames-for-nano-banana-and-veo">Nano Banana &amp; Veo</a> &middot;
     <a href="#screenshots">Screenshots</a> &middot;
     <a href="#why-geoprevis">Why geoprevis</a> &middot;
     <a href="#install--quickstart">Install</a> &middot;
@@ -21,6 +23,48 @@
 geoprevis is an editor for the step before the final picture. You fly through a real city, select a lens, and save the start and the end of each shot. Then you add people, cars, aircraft or ships from a catalog of 129 types, each with its true size.
 
 It is for a director, a storyboard artist, or a person who makes images with AI and wants a reference that is correct. Each shot gives you clean images and a data file with the exact position, size, distance and speed of everything in the frame. geoprevis runs on your computer, and a project is a folder that belongs to you.
+
+## Reference Frames for Nano Banana and Veo
+
+An image model guesses the camera, the scale and the distance. geoprevis gives it a frame to follow. **You control the composition, and the model makes it realistic.**
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/frame-a.jpg" alt="First frame: a helicopter above the city, right of the center" width="100%" /><br />
+      <sub><b>First frame</b> &mdash; 24 mm lens, helicopter at 107 m, 65 % from the left.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/frame-b.jpg" alt="Last frame: the helicopter is farther to the right" width="100%" /><br />
+      <sub><b>Last frame, 4 seconds later</b> &mdash; 72 m farther at 40 mph, 85 % from the left.</sub>
+    </td>
+  </tr>
+</table>
+
+1. **geoprevis** exports the two guides and their numbers.
+2. **Nano Banana** changes each guide into a realistic frame, with your photos for the look.
+3. **Veo** makes the clip between the first and the last frame.
+
+| Benefit | Why |
+| :--- | :--- |
+| **Correct scale** | Each object has its true size and distance. A helicopter does not become as large as a building |
+| **The same place in each frame** | Both frames come from one 3D city and from cameras that you know |
+| **Fewer attempts** | The composition is ready. You change only the light, the materials and the style |
+| **Movement that looks natural** | The distance, the time and the speed agree, with gravity. The lengths 4, 6 and 8 s are those of Veo 3.1 |
+| **Exact words for the prompt** | The data file gives the lens, the position in the frame, the distance and the speed |
+| **A way to examine the result** | Put the generated frame on the guide, and each difference is visible |
+
+A prompt for the first frame can thus be exact:
+
+```text
+Image 1 is a 3D layout of the shot. Keep its camera, lens, perspective and composition exactly.
+Image 2 shows the helicopter. Use its shape, paint and details.
+Turn the layout into a realistic film frame: late afternoon sun from the left, light haze.
+The helicopter is 16.65 m long and 107 m from the camera. Its center is 65 % from the left and
+50 % from the top, and it fills 14 % of the width.
+```
+
+[The full example](docs/features/reference-frames.md) has each prompt and the code for both models. Google does not permit its own city tiles as input for a model: that page tells you what to send.
 
 ## Screenshots
 
@@ -140,7 +184,7 @@ npm run test:browser   # the editor in Chrome, with a small local city
 Start at the [documentation index](docs/README.md), or give [llms.txt](docs/llms.txt) to a program.
 
 - **Getting Started:** [What's geoprevis](docs/what-is-geoprevis.md) &middot; [Installation](docs/installation.md)
-- **Features:** [Shots and Cameras](docs/features/shots-and-cameras.md) &middot; [Objects](docs/features/objects.md) &middot; [Movement and Gravity](docs/features/movement-and-gravity.md) &middot; [Export](docs/features/export.md) &middot; [City Tiles](docs/features/city-tiles.md)
+- **Features:** [Shots and Cameras](docs/features/shots-and-cameras.md) &middot; [Objects](docs/features/objects.md) &middot; [Movement and Gravity](docs/features/movement-and-gravity.md) &middot; [Export](docs/features/export.md) &middot; [Reference Frames for Nano Banana and Veo](docs/features/reference-frames.md) &middot; [City Tiles](docs/features/city-tiles.md)
 - **Customize:** [Configuration](docs/customize/configuration.md) &middot; [Object Types](docs/customize/object-types.md)
 - **Reference:** [Command Line](docs/reference/cli.md) &middot; [Object Catalog](docs/reference/catalog.md) &middot; [Motion and Sources](docs/reference/motion.md) &middot; [Project Format](docs/reference/project-format.md) &middot; [Export Data](docs/reference/export-data.md) &middot; [Server API](docs/reference/server-api.md)
 - **Internals:** [Architecture](docs/ARCHITECTURE.md) &middot; [Known Limits](docs/LIMITS.md) &middot; [Development](docs/development.md)

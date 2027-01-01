@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2027-01-01T00:24:59.185Z",
+  "shot": "1A",
+  "name": "Helicopter over the park",
+  "notes": "",
+  "clipSeconds": 4,
+  "image": {
+    "widthPx": 1920,
+    "heightPx": 1080,
+    "sensorWidthMm": 36
+  },
+  "city": {
+    "source": "local",
+    "inImages": true,
+    "credits": "",
+    "failedTiles": 0
+  },
+  "cameraSpeedMps": 12.56,
+  "moments": [
+    {
+      "name": "A",
+      "seconds": 0,
+      "cityFile": "1A_pov.jpg",
+      "guideFile": "1A_start_guide.jpg",
+      "camera": {
+        "lat": 40.694957117830164,
+        "lon": -74.000828254124,
+        "heightM": 66,
+        "heading": 14,
+        "pitch": -5,
+        "lensMm": 24,
+        "aboveSeaLevelM": 98.78,
+        "horizontalFovDegrees": 73.74
+      },
+      "objects": [
+        {
+          "id": "aw139-1",
+          "place": {
+            "lat": 40.69581260676969,
+            "lon": -74.00026030843897,
+            "heightM": 55,
+            "yaw": 62,
+            "aboveSeaLevelM": 87.78
+          },
+          "frame": {
+            "xPercent": 65.09,
+            "yPercent": 49.74,
+            "widthPercent": 13.77,
+            "heightPercent": 7.72,
+            "distanceM": 107.01,
+            "visible": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "B",
+      "seconds": 4,
+      "cityFile": "1A_end_pov.jpg",
+      "guideFile": "1A_end_guide.jpg",
+      "camera": {
+        "lat": 40.69531732369944,
+        "lon": -74.00047328807086,
+        "heightM": 71,
+        "heading": 14,
+        "pitch": -5,
+        "lensMm": 24,
+        "aboveSeaLevelM": 103.78,
+        "horizontalFovDegrees": 73.74
+      },
+      "objects": [
+        {
+          "id": "aw139-1",
+          "place": {
+            "lat": 40.69612778690531,
+            "lon": -73.99952671192914,
+            "heightM": 63,
+            "yaw": 62,
+            "aboveSeaLevelM": 95.78
+          },
+          "frame": {
+            "xPercent": 84.87,
+            "yPercent": 46.11,
+            "widthPercent": 13.35,
+            "heightPercent": 6.82,
+            "distanceM": 120.69,
+            "visible": true
+          }
+        }
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "aw139-1",
+      "label": "AW139 helicopter",
+      "type": "AW139 helicopter",
+      "category": "civil aircraft",
+      "sizeM": {
+        "length": 16.65,
+        "width": 13.8,
+        "height": 4.98
+      },
+      "motion": "steady",
+      "averageSpeedMps": 17.91,
+      "motionNotes": [
+        {
+          "text": "72 m at 40.1 mph",
+          "warning": false
+        },
+        {
+          "text": "hover or approach",
+          "warning": false
+        }
+      ]
+    }
+  ]
+}

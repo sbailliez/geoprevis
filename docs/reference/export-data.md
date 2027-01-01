@@ -6,6 +6,8 @@ title: "Export Data"
 
 The file `<shot>_shot.json` gives the facts about a shot. Use it to write a prompt, to place an element in a compositing program, or to check the final picture. geoprevis writes it after the images, so a new data file always has all its images.
 
+See a [complete example](../assets/example-shot.json) from the demo project.
+
 ## Top Level
 
 | Field                                  | Meaning                                                                                        |

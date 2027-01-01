@@ -22,6 +22,8 @@ geoprevis gives each shot a ground truth:
 3. **Possible movements.** geoprevis calculates gravity, compares each speed with the usual speeds of the type, and shows a warning when something is not natural.
 4. **Data, not only pictures.** The export gives the position of each object in the frame, its distance, its speed and the field of view.
 
+The main use is a reference frame for a model such as Nano Banana or Veo. See [the example with its benefits](features/reference-frames.md).
+
 ## Words
 
 | Word    | Meaning                                                     |

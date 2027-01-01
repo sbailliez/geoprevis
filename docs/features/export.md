@@ -22,6 +22,8 @@ title: "Export"
 
 The images are 1920 × 1080. They do not contain paths, labels or the panel. The city image and the guide have the same camera, so you can put one on the other. [Export data](../reference/export-data.md) explains the JSON file.
 
+To use these files with an image or video model, see [Reference frames for Nano Banana and Veo](reference-frames.md).
+
 ## Time
 
 The export waits until the city is complete at a fixed level of detail. It does not depend on the setting **Detail** or on your screen. With Google tiles, a complex place such as the Brooklyn Bridge can take approximately 30 seconds for each shot.
