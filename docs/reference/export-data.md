@@ -17,6 +17,7 @@ See a [complete example](../assets/example-shot.json) from the demo project.
 | `shot`, `name`, `notes`, `clipSeconds` | The same values as in the project                                                              |
 | `image`                                | `widthPx`, `heightPx` and `sensorWidthMm`                                                      |
 | `city`                                 | `source` (`google` or `local`), `inImages`, `credits`, and `failedTiles` since the page opened |
+| `visibilityNote`                       | Why there is no `visiblePercent`. It is absent when geoprevis measured it                      |
 | `cameraSpeedMps`                       | Average speed of the camera, if it has an end                                                  |
 | `moments`                              | One entry for A, and one for B if something moves                                              |
 | `objects`                              | The facts about each object that do not change during the shot                                 |
@@ -35,9 +36,18 @@ The `frame` tells you where the object is in the image:
 | `xPercent`, `yPercent`          | Center of the object, from the top left of the image                               |
 | `widthPercent`, `heightPercent` | Size of the box around the object, in percent of the image                         |
 | `distanceM`                     | Distance from the camera                                                           |
-| `visible`                       | `true` if a part of this box is in the image. A building can still hide the object |
+| `visible`                       | `true` if a part of this box is in the frame. A building can still hide the object |
 
 `frame` is `null` when a part of the object is behind the camera.
+
+`visiblePercent` is next to `frame`. It tells you how much of the object the image shows:
+
+- It is the number of pixels that show the object, in percent of the pixels of the same object with nothing in front of it.
+- Only the part in the frame counts. An object that is half outside the frame, with nothing in front of it, has 100.
+- The city and the other objects can hide the object. The ground is part of the city, so a part below the surface is hidden.
+- A transparent part, such as a turning rotor, counts as a part of its object. It does not hide a different object.
+- It is `null` when no pixel of the image can show the object, for example outside the frame.
+- It is absent when geoprevis did not measure. `visibilityNote` then gives the reason.
 
 To convert to pixels, multiply `xPercent` by 19.2 and `yPercent` by 10.8.
 

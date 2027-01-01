@@ -67,6 +67,18 @@ describe("export data", () => {
     expect(result.objects[0]?.motionNotes[0]?.text).toContain("8 m at 4.5 mph");
   });
 
+  it("gives the measured visible part, or the reason why there is none", () => {
+    const s = shot();
+    const definitions = allDefinitions(emptyProject("x"));
+    const moments = exportMoments(s, true).map((moment) => ({ ...moment, visiblePercent: [40] }));
+    const measured = exportData(s, definitions, moments, city, "");
+    expect(measured.moments[0]?.objects[0]?.visiblePercent).toBe(40);
+    expect(measured).not.toHaveProperty("visibilityNote");
+    const google = exportData(s, definitions, exportMoments(s, true), { ...city, source: "google" }, "");
+    expect(google.moments[0]?.objects[0]).not.toHaveProperty("visiblePercent");
+    expect(google.visibilityNote).toContain("Google does not permit");
+  });
+
   it("tells when an object is outside the frame or behind the camera", () => {
     const at = (north: number, east: number) => {
       const place = { ...moveBy(camera, north, east), yaw: 0 };

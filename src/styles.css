@@ -601,6 +601,11 @@ main {
 .note a {
   color: #93c5fd;
 }
+/* An export of all shots can give many lines. */
+.result {
+  max-height: 30vh;
+  overflow-y: auto;
+}
 .result.bad {
   color: #f87171;
 }

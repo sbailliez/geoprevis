@@ -204,6 +204,7 @@ npm run test:browser   # the editor in Chrome, with a small local city
 | Gravity, jumps and speed warnings                                 | &#x2705; |
 | Real silhouettes for people, vehicles, trains, aircraft and ships | &#x2705; |
 | Export of images and data                                         | &#x2705; |
+| A warning when a building hides an object, with a local city      | &#x2705; |
 | Undo, automatic save and history                                  | &#x2705; |
 | Commands and a skill for Claude Code, Codex and Antigravity       | &#x2705; |
 | A form for your own types, and import of 3D models                | &#x23F3; |

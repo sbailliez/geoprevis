@@ -1,4 +1,5 @@
 import type { Shot } from "../core/model.ts";
+import { visibilityLines } from "../core/visibility.ts";
 import { exportShots, type ServerStatus } from "../exporter.ts";
 import type { Scene } from "../scene/scene.ts";
 import type { AppState } from "../state.ts";
@@ -35,8 +36,14 @@ export function buildExportPanel(
       const show = (text: string): void => {
         progress.textContent = text;
       };
-      const { files, problems } = await exportShots(shots, state, scene, server, show, stop.signal);
-      result.textContent = [`${files.length} files saved in ${server.exportDir}`, ...problems].join("\n");
+      const saved = await exportShots(shots, state, scene, server, show, stop.signal);
+      const { files, problems, warnings } = saved;
+      result.textContent = [
+        `${files.length} files saved in ${server.exportDir}`,
+        ...problems,
+        ...warnings.map((warning) => `⚠ ${warning}`),
+        ...visibilityLines(saved),
+      ].join("\n");
       result.classList.toggle("bad", problems.length > 0);
     } catch (error) {
       result.textContent = `The export failed: ${(error as Error).message}`;
