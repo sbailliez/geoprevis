@@ -29,6 +29,14 @@ npm run geoprevis -- <command>
 
 To open 2 projects at the same time, use 2 ports.
 
+## Correct a Generated Clip
+
+`npm run retime` is a separate command. It corrects the speed of a clip from a video model with the data file of the shot. See [Correct the timing](../features/reference-frames.md#step-4-correct-the-timing).
+
+```sh
+npm run retime -- --help
+```
+
 ## Exit Code
 
 The exit code is 0 after a success and 1 after an error. The error text goes to the error output.

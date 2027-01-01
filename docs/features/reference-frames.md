@@ -37,11 +37,11 @@ This is shot `1A` of the demo project. The city is fictional. The lens is 24 mm 
 | **geoprevis** | ![Guide A: the helicopter is right of the center, at 107 m](../assets/frame-a.jpg) | ![Guide B: the helicopter is farther to the right and the camera is higher](../assets/frame-b.jpg) |
 | **Nano Banana 3** | ![The same view as a realistic picture with brick and glass buildings](../assets/result-a.jpg) | ![The same buildings and light from the second camera](../assets/result-b.jpg) |
 
-Two models made a clip from the same two realistic frames and the same prompt:
+Two models made a clip from the same two realistic frames:
 
-| Veo 3.1 | Gemini Omni Flash |
+| Veo 3.1 | Gemini Omni 1.2 Flash, with [corrected timing](#step-4-correct-the-timing) |
 | :---: | :---: |
-| ![Clip from Veo: the helicopter flies to the right while the camera moves forward](../assets/result-veo.webp) | ![Clip from Omni: the same movement with a slower start](../assets/result-omni.webp) |
+| ![Clip from Veo: the helicopter flies to the right while the camera moves forward](../assets/result-veo.webp) | ![Clip from Omni: the same movement](../assets/result-omni.webp) |
 | [Video file](../assets/result-veo.mp4), no sound | [Video file](../assets/result-omni.mp4), with sound |
 
 These are the results of one attempt for each image and each clip, with the prompts on this page. Different attempts give different results.
@@ -172,9 +172,30 @@ if (!video) throw new Error(JSON.stringify(operation.error ?? operation.response
 await writeFile("frames/1A.mp4", Buffer.from(video, "base64"));
 ```
 
-### Or Make the Clip With Gemini Omni Flash
+### Or Make the Clip With Gemini Omni 1.2 Flash
 
-Omni uses the same frames and the same prompt. It adds sound. Save this program as `omni.ts`:
+Omni uses the same frames and adds sound. By default, it tries to make more than one shot. Tell it exactly what must not change. Save this prompt as `prompts/1A_omni.txt`:
+
+```text
+Image 1 is the exact first frame. Image 2 is the exact last frame.
+A single continuous shot in real time, 4 seconds. No scene cuts.
+
+HELICOPTER: it flies in a straight line at a constant speed. It is already at full speed in the
+first frame and is still at full speed in the last frame. No acceleration, no slow start, no hover.
+Its center, measured from the left edge of the frame:
+0 s: 65 %. 1 s: 70 %. 2 s: 75 %. 3 s: 80 %. 4 s: 85 %.
+Only its rotors turn. Its shape, color and size on the screen stay the same.
+
+CAMERA: it moves forward in a straight line at a constant speed and rises slowly.
+It is already in motion in the first frame. No pan, no tilt, no zoom, no shake.
+
+CITY: the buildings, roofs, shadows, light and haze stay the same. Nothing appears or disappears.
+
+SOUND: only a steady helicopter rotor and light wind. No music. No dialogue.
+No other aircraft. No text. No embellishments.
+```
+
+Save this program as `omni.ts`:
 
 ```ts
 import { readFile, writeFile } from "node:fs/promises";
@@ -192,7 +213,7 @@ const result = await ai.interactions.create({
   model: "gemini-omni-1.2-flash",
   store: false,
   input: [
-    { type: "text", text: await readFile("prompts/1A_video.txt", "utf8") },
+    { type: "text", text: await readFile("prompts/1A_omni.txt", "utf8") },
     await image("frames/1A_start.jpg"), // The first image is the first frame.
     await image("frames/1A_end.jpg"),
   ],
@@ -214,7 +235,27 @@ await writeFile("frames/1A_omni.mp4", Buffer.from(video, "base64"));
 GOOGLE_CLOUD_PROJECT=your-project-id node omni.ts
 ```
 
-### Step 4: Compare
+### Step 4: Correct the Timing
+
+The model can follow the path and still have the wrong speed. In this example, Omni started slowly and then accelerated. A short prompt and the strict prompt above gave almost the same timing, so the positions in the prompt did not help.
+
+The camera and the helicopter had the same slow start. Thus only the timing is wrong, and geoprevis can correct it on your computer. [ffmpeg](https://ffmpeg.org) is necessary.
+
+1. Open the clip and go to equal intervals, for example each half second from the first to the last frame.
+2. At each one, write the horizontal center of the object, in percent from the left.
+3. Run this command in the folder of geoprevis, with your own paths:
+
+```sh
+npm run retime -- exports/1A_shot.json frames/1A_omni.mp4 frames/1A_final.mp4 65.2,66.4,67.8,69.5,71.7,74.4,77.3,80.6,85.0
+```
+
+The tool calculates the correct path from the data file. It then moves each frame to its correct time, and makes new frames where they are necessary. The sound does not change.
+
+- If the object moves mostly up or down, measure from the top and add `--vertical`.
+- If the shot has more than one object, add `--object <id>`. The data file has the IDs.
+- The clip must have the length of the shot. The object must not stop or go back, so the tool is not for a jump or for a fall that ends before the clip.
+
+### Step 5: Compare
 
 Put the result on the guide in an image editor. Look at the horizon, the corners of the buildings and the size of the helicopter. If one of them is different, change the prompt and make that frame again.
 
@@ -225,17 +266,17 @@ In this example, the outlines of the buildings agree with the guide. This is the
 | First | 65.3 from the left, 49.4 from the top | 65.2 from the left, 49.4 from the top |
 | Last | 85.1 from the left, 45.7 from the top | 85.2 from the left, 45.9 from the top |
 
-The clips agree less with the plan between the two frames. This is the horizontal position of the helicopter, in percent from the left. geoprevis moves it at a constant speed:
+This is the horizontal position of the helicopter during the clips, in percent from the left:
 
-| Time | geoprevis | Veo 3.1 | Gemini Omni Flash |
-| --- | --- | --- | --- |
-| 0 s | 65.1 | 65.2 | 65.2 |
-| 1 s | 70.2 | 71.5 | 67.7 |
-| 2 s | 75.2 | 77.5 | 71.8 |
-| 3 s | 80.2 | 82.4 | 77.7 |
-| 4 s | 84.9 | 86.4 | 85.1 |
+| Time | geoprevis | Veo 3.1 | Omni 1.2 | Omni 1.2, corrected |
+| --- | --- | --- | --- | --- |
+| 0 s | 65.1 | 65.2 | 65.2 | 65.2 |
+| 1 s | 70.2 | 71.5 | 67.8 | 70.1 |
+| 2 s | 75.2 | 77.5 | 71.7 | 75.0 |
+| 3 s | 80.2 | 82.4 | 77.3 | 79.9 |
+| 4 s | 84.9 | 86.4 | 85.0 | 85.0 |
 
-In this attempt, Veo has the more constant speed and goes a little too far. Omni starts slowly, then accelerates, and stops at the correct position.
+Veo has a more constant speed than Omni, but it goes a little too far. The correction of the timing cannot repair that, because it does not move the object in the picture.
 
 Some details are different. The far shore has more buildings than the guide, and the roofs have new equipment.
 
@@ -264,7 +305,7 @@ Model names change frequently. Read the page of Google before you start.
 | --- | --- | --- |
 | [Nano Banana 3](https://ai.google.dev/gemini-api/docs/image-generation) | `gemini-nano-banana-3` | Google Cloud, or the Gemini API |
 | [Veo 3.1](https://cloud.google.com/vertex-ai/generative-ai/docs/models/veo/3-1-generate) | `veo-3.1-generate-001` | Google Cloud. The Gemini API does not offer it |
-| [Gemini Omni Flash](https://ai.google.dev/gemini-api/docs/video) | `gemini-omni-1.2-flash` | Google Cloud, or the Gemini API. With a first and a last frame, the length is from 3 to 10 seconds |
+| [Gemini Omni 1.2 Flash](https://ai.google.dev/gemini-api/docs/video) | `gemini-omni-1.2-flash` | Google Cloud, or the Gemini API. With a first and a last frame, the length is from 3 to 10 seconds |
 
 The examples use the package `@google/genai`. geoprevis does not call these models itself, and it does not need a key for them. Google bills each image and each clip to your account.
 

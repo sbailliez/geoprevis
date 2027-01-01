@@ -55,15 +55,15 @@ An image model guesses the camera, the scale and the distance. geoprevis gives i
       <sub><b>The clip from Veo 3.1</b> &mdash; from the first frame to the last frame in 4 seconds.</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/result-omni.webp" alt="Clip from Omni: the same movement with a slower start" width="100%" /><br />
-      <sub><b>The clip from Gemini Omni Flash</b> &mdash; the same two frames and the same prompt.</sub>
+      <img src="docs/assets/result-omni.webp" alt="Clip from Omni: the same movement" width="100%" /><br />
+      <sub><b>The clip from Gemini Omni 1.2 Flash</b> &mdash; geoprevis corrected its timing, so the speed agrees with the plan.</sub>
     </td>
   </tr>
 </table>
 
 1. **geoprevis** exports the two guides and their numbers.
 2. **Nano Banana** changes each guide into a realistic frame, with your photos for the look.
-3. **Veo** or **Gemini Omni Flash** makes the clip between the first and the last frame.
+3. **Veo** or **Gemini Omni** makes the clip between the first and the last frame.
 
 | Benefit | Why |
 | :--- | :--- |
@@ -72,6 +72,7 @@ An image model guesses the camera, the scale and the distance. geoprevis gives i
 | **Fewer attempts** | The composition is ready. You change only the light, the materials and the style |
 | **Movement that looks natural** | The distance, the time and the speed agree, with gravity. The lengths 4, 6 and 8 s are those of Veo 3.1 |
 | **Exact words for the prompt** | The data file gives the lens, the position in the frame, the distance and the speed |
+| **A correction for the speed** | If the model starts slowly or accelerates, `npm run retime` puts each frame at its correct time |
 | **A way to examine the result** | Put the generated frame on the guide, and each difference is visible |
 
 A prompt for the first frame can thus be exact:

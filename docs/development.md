@@ -12,6 +12,7 @@ title: "Development"
 | `npm run test:browser`               | Browser tests with a small local city. Run `npm run build` first |
 | `SOFTWARE_GL=1 npm run test:browser` | The same tests without a graphics card, as in CI                 |
 | `npm run format`                     | Formats the code                                                 |
+| `npm run retime` | Corrects the timing of a generated clip. See [the example](features/reference-frames.md#step-4-correct-the-timing) |
 | `npm run docs:catalog`               | Writes the [object catalog](reference/catalog.md) from the code  |
 | `npm run docs:images`                | Takes the pictures of this documentation again                   |
 
@@ -28,7 +29,7 @@ The browser tests use the Chrome of your computer. No test sends a request to Go
 | `src/ui`                                      | The panel and the overlay                           |
 | `server`                                      | Command line, server and storage                    |
 | `tests/unit`, `tests/server`, `tests/browser` | The tests                                           |
-| `scripts`                                     | The tools that make parts of the documentation      |
+| `scripts`                                     | The timing tool, and the tools for the documentation      |
 
 `CLAUDE.md` contains the rules of the code. Read it before a change. Node runs the TypeScript files directly, so use only syntax that Node can erase: no `enum` and no parameter properties.
 
@@ -38,7 +39,7 @@ The browser tests use the Chrome of your computer. No test sends a request to Go
 - When you add, move or rename a page, update `README.md`, `docs/README.md` and `docs/llms.txt`. A test finds a missing page and a broken link.
 - When you change a command, a field, a button or a limit, change its page in the same commit.
 - The pictures show a fictional city from `scripts/demoCity.ts`. Do not use pictures of the Google city or of a real film project.
-- Nano Banana 3, Veo 3.1 and Gemini Omni Flash made the files `docs/assets/result*`. `npm run docs:images` does not make them. If you change shot `1A` of the demo project, make them again with the prompts of [the example](features/reference-frames.md).
+- Nano Banana 3, Veo 3.1 and Gemini Omni 1.2 Flash made the files `docs/assets/result*`, and `npm run retime` corrected the Omni clip. `npm run docs:images` does not make them. If you change shot `1A` of the demo project, make them again with the prompts of [the example](features/reference-frames.md).
 - Look at each picture after `npm run docs:images`, before you commit it.
 
 ## Continuous Integration
