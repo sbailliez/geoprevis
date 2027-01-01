@@ -1,6 +1,9 @@
 import { clamp } from "./core/angles.ts";
 import { cameraAt, sameView } from "./core/camera.ts";
-import type { CameraKey, PlacedObject, Project, Shot } from "./core/model.ts";
+import { reshape } from "./core/editPath.ts";
+import type { GeoPoint } from "./core/geo.ts";
+import type { CameraKey, PlacedObject, Placement, Project, Shot } from "./core/model.ts";
+import { pointTime } from "./core/motion.ts";
 
 export type Slot = "start" | "end";
 export type Detail = "draft" | "medium" | "fine";
@@ -24,6 +27,8 @@ export class AppState {
   shotId: string | undefined;
   objectId: string | undefined;
   slot: Slot = "start";
+  /** The selected point between A and B, from 0. Without it, the position fields change A or B. */
+  point: number | undefined;
   /** Position on the timeline, from 0 to 1. */
   t = 0;
   playing = false;
@@ -62,6 +67,13 @@ export class AppState {
 
   get object(): PlacedObject | undefined {
     return this.shot?.objects.find((o) => o.id === this.objectId);
+  }
+
+  /** The position that the fields show and change: the selected point, B or A. Only A and B have a direction. */
+  get place(): (GeoPoint & Partial<Placement>) | undefined {
+    const { object, point } = this;
+    if (point !== undefined) return object?.via?.[point];
+    return this.slot === "end" && object?.end ? object.end : object?.start;
   }
 
   onChange(listener: () => void): void {
@@ -144,6 +156,7 @@ export class AppState {
 
   private replace(project: Project, save = true): void {
     this.project = project;
+    if (this.point !== undefined && !this.object?.via?.[this.point]) this.point = undefined;
     this.version += 1;
     if (save) for (const listener of this.projectListeners) listener(project);
     this.notify();
@@ -163,8 +176,36 @@ export class AppState {
     });
   }
 
+  /** Changes the selected point, B or A. An object that goes through points turns with its path. */
+  editPlace(update: <T extends GeoPoint>(place: T) => T): void {
+    const { point, slot } = this;
+    this.editObject((object) =>
+      reshape(object, (o) => {
+        const old = point === undefined ? undefined : o.via?.[point];
+        if (point !== undefined) {
+          if (old) o.via = o.via?.with(point, update(old));
+        } else if (slot === "end" && o.end) o.end = update(o.end);
+        else o.start = update(o.start);
+      }),
+    );
+    if (point === undefined || !this.object) return;
+    // The object stays on its point. The camera does not move, because you can look from a different place.
+    this.stop();
+    this.t = pointTime(this.object, point);
+  }
+
+  /** Selects a point between A and B, and shows the moment when the object is there. */
+  selectPoint(point: number): void {
+    if (!this.object?.via?.[point]) return;
+    this.stop();
+    this.point = point;
+    this.version += 1;
+    this.setTime(pointTime(this.object, point));
+  }
+
   select(change: Partial<Pick<AppState, "objectId" | "slot" | "placing" | "detail" | "showAllPaths">>): void {
     Object.assign(this, change);
+    if ("objectId" in change || "slot" in change) this.point = undefined;
     this.version += 1;
     this.notify();
   }
@@ -174,6 +215,7 @@ export class AppState {
     this.shotId = id;
     this.objectId = this.shot?.objects[0]?.id;
     this.slot = "start";
+    this.point = undefined;
     this.placing = undefined;
     this.t = 0;
     this.version += 1;
@@ -192,6 +234,7 @@ export class AppState {
   saveView(slot: Slot): void {
     this.stop();
     this.slot = slot;
+    this.point = undefined;
     this.t = slot === "end" ? 1 : 0;
     this.editShot((shot) => {
       if (slot === "end") shot.cameraEnd = this.view;
@@ -209,6 +252,7 @@ export class AppState {
   goTo(slot: Slot): void {
     this.stop();
     this.slot = slot;
+    this.point = undefined;
     this.version += 1;
     this.setTime(slot === "end" ? 1 : 0);
     if (slot === "start" && this.shot) this.view = this.shot.cameraStart;

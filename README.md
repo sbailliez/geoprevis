@@ -202,6 +202,7 @@ npm run test:browser   # the editor in Chrome, with a small local city
 | Shots with start and end cameras, real lenses, playback           | &#x2705; |
 | Catalog of 129 types with true sizes, speeds and sources          | &#x2705; |
 | Gravity, jumps and speed warnings                                 | &#x2705; |
+| Curved paths with points, and a slow start or stop                | &#x2705; |
 | Real silhouettes for people, vehicles, trains, aircraft and ships | &#x2705; |
 | Export of images and data                                         | &#x2705; |
 | Undo, automatic save and history                                  | &#x2705; |

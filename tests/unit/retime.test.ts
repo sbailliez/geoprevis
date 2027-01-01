@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { easedProgress } from "../../src/core/easing.ts";
 import { retime } from "../../src/core/retime.ts";
 
 const at = (points: ReturnType<typeof retime>, planned: number): number =>
@@ -21,8 +22,24 @@ describe("retime", () => {
     expect(at(retime([80, 70, 40], [90, 50, 10], 4), 2)).toBeCloseTo(2 + 2 / 3);
   });
 
-  it("refuses a path that stops or goes back", () => {
+  it("refuses a path that goes back or does not move", () => {
     expect(() => retime([0, 30, 20, 100], [0, 100], 4)).toThrow("farther");
+    expect(() => retime([0, 100], [0, 60, 40, 100], 4)).toThrow("plan");
     expect(() => retime([50, 50.2], [0, 100], 4)).toThrow("1 %");
+  });
+
+  it("follows a plan that starts and stops slowly", () => {
+    const plan = Array.from({ length: 97 }, (_, i) => easedProgress(i / 96, "both"));
+    for (const { clip, planned } of retime(plan, plan, 4)) expect(clip).toBeCloseTo(planned, 6);
+    // The clip has a constant speed, so its frame at 10 % of the path is at 10 % of the time.
+    for (const { clip, planned } of retime([0, 100], plan, 4))
+      expect(easedProgress(planned / 4, "both")).toBeCloseTo(clip / 4, 2);
+  });
+
+  it("accepts a clip that waits at the start or at the end", () => {
+    const points = retime([10, 10, 60, 110, 110], [0, 50, 100], 4);
+    for (const { clip, planned } of points) expect(Number.isFinite(clip + planned)).toBe(true);
+    expect(at(points, 2)).toBeCloseTo(2);
+    expect(points.at(-1)?.planned).toBe(4);
   });
 });

@@ -6,6 +6,7 @@
 - The commands for agents are in `server/agentCommands.ts`. When you change one, also change `.agents/skills/geoprevis/SKILL.md` and `docs/reference/cli.md`.
 - Units are meters, seconds and degrees. Feet and mph are for display only.
 - `heightM` is above the WGS84 ellipsoid, not above sea level. Use `seaLevelM` to convert.
+- `placementAt` in `src/core/motion.ts` is the only function that gives the position of an object at a time. Never interpolate `start` and `end`: a path can have points and a slow start.
 - Object axes: x = right, y = front, z = up. The origin is the ground point below the object. Yaw is a compass direction.
 - `sampleHeight` of Cesium ignores only the exact objects in its list. It does not look into a collection.
 - A new person or animal goes in `src/core/catalogLiving.ts`. A new vehicle, aircraft or ship goes in `src/core/catalogVehicles.ts`. Set `source`, and list each value without a source in `estimates`.

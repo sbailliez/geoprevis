@@ -66,6 +66,13 @@ In New York, sea level is approximately 33 m below the ellipsoid. An object at s
 
 An object has a `start` and an optional `end`. Its `motion` is `steady`, `fall` or `arc`. `sizeM` is a copy of the size of the type. `objectDefinitions` contains [your own types](../customize/object-types.md).
 
+An object with an `end` and the motion `steady` can have two more fields. For all other objects, they are an error:
+
+| Field    | Meaning                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------- |
+| `via`    | Up to 20 points between A and B, each with `lat`, `lon` and `heightM`. The object goes through them in sequence |
+| `easing` | `start`, `stop` or `both` for a slow start, a slow stop, or the two. Without it, the speed is constant          |
+
 ## Checks
 
 geoprevis checks the complete file when it reads it and before it writes it. A field that it does not know is an error. Two shots, or two objects of one shot, cannot have the same `id`.

@@ -3,6 +3,8 @@ import type { ParseArgsConfig } from "node:util";
 import { addObject } from "../src/core/addObject.ts";
 import { normalizeDegrees } from "../src/core/angles.ts";
 import { allDefinitions, describeType, searchDefinitions } from "../src/core/catalog.ts";
+import { highestFactor } from "../src/core/easing.ts";
+import { faceAlong, turnWithPath } from "../src/core/editPath.ts";
 import { type GeoPoint, seaLevelM } from "../src/core/geo.ts";
 import {
   type CameraKey,
@@ -12,6 +14,7 @@ import {
   parseProject,
   type Shot,
 } from "../src/core/model.ts";
+import { type PathShape, pathLengthM } from "../src/core/path.ts";
 import {
   directionOr,
   fromCamera,
@@ -52,6 +55,8 @@ export const AGENT_OPTIONS = {
   direction: text,
   speed: text,
   motion: text,
+  via: { type: "string", multiple: true },
+  easing: text,
   label: text,
 } as const satisfies ParseArgsConfig["options"];
 
@@ -140,6 +145,9 @@ export async function renderShots(
   };
 }
 
+/** The points of a path are farther than the object goes at the given speed. */
+class PathTooLong extends Error {}
+
 /** Gives the height above the ellipsoid. `base` is the height that a value without "surface" starts from. */
 type Resolver = (point: Pick<GeoPoint, "lat" | "lon">, height: Height, base: number) => number;
 
@@ -165,7 +173,12 @@ async function change(
   const attempt = (): Project => {
     needed.clear();
     const draft = structuredClone(project);
-    edit(draft, height);
+    try {
+      edit(draft, height);
+    } catch (error) {
+      // Without the heights of the city, the length of a path is not known.
+      if (!(error instanceof PathTooLong && needed.size)) throw error;
+    }
     return draft;
   };
   let next = attempt();
@@ -321,6 +334,7 @@ export async function editObject(
     }
     const camera = shot.cameraStart;
     let object = existing;
+    const before = existing && { start: existing.start, end: existing.end, via: existing.via };
     if (!object) {
       const definition = allDefinitions(draft).get(name);
       if (!definition) throw new Error(`${noObject(shot, name)}\nFind a type with: geoprevis types <words>`);
@@ -331,7 +345,7 @@ export async function editObject(
       object.start = { ...object.start, ...relative(camera, options.at, height) };
     }
     if (options.label !== undefined) object.label = options.label;
-    moveObject(object, shot, options, height);
+    moveObject(object, before, shot, options, height);
   });
   return answer(project, shotId, options);
 }
@@ -339,7 +353,13 @@ export async function editObject(
 const noObject = (shot: Shot, name: string): string =>
   `"${name}" is not a type and not an object of ${shot.id}. Objects: ${shot.objects.map((o) => o.id).join(", ") || "none"}`;
 
-function moveObject(object: PlacedObject, shot: Shot, options: Options, height: Resolver): void {
+function moveObject(
+  object: PlacedObject,
+  before: PathShape | undefined,
+  shot: Shot,
+  options: Options,
+  height: Resolver,
+): void {
   const { motion, to, speed, direction } = options;
   if (motion !== undefined) {
     if (motion !== "steady" && motion !== "fall" && motion !== "arc")
@@ -349,6 +369,7 @@ function moveObject(object: PlacedObject, shot: Shot, options: Options, height: 
   if ((speed === undefined) !== (direction === undefined))
     throw new Error("Use --speed and --direction together");
   if (speed !== undefined && to !== undefined) throw new Error("Use --to, or --speed with --direction");
+  setPath(object, shot, options, height);
   const { start } = object;
   let end: GeoPoint | undefined;
   if (to === "none") {
@@ -357,16 +378,21 @@ function moveObject(object: PlacedObject, shot: Shot, options: Options, height: 
   } else if (to !== undefined) {
     end = relative(shot.cameraStart, to, height);
   } else if (speed !== undefined && direction !== undefined) {
-    const meters = parseSpeed(speed) * shot.clipSeconds;
-    const { lat, lon, heightM } = start;
-    end = moveToward({ lat, lon, heightM }, parseDirection(direction, shot.cameraStart), meters);
-    // An object that starts on a surface stays on it.
-    if (options.at && parseRelativePoint(options.at).up.surface)
-      end.heightM = height(end, parseRelativePoint(options.at).up, 0);
+    const meters = (parseSpeed(speed) * shot.clipSeconds) / highestFactor(object.easing);
+    const { lat, lon, heightM } = object.via?.at(-1) ?? start;
+    const compass = parseDirection(direction, shot.cameraStart);
+    const endAt = (distance: number): GeoPoint => moveToward({ lat, lon, heightM }, compass, distance);
+    end = endAt(object.via?.length ? lastLeg(object, endAt, meters) : meters);
+    // An object that starts on a surface stays on it. With points, the last point is the start of this leg.
+    const from = object.via?.length ? options.via?.at(-1) : options.at;
+    if (from && parseRelativePoint(from).up.surface)
+      end.heightM = height(end, parseRelativePoint(from).up, 0);
   } else if (object.motion === "fall" && !object.end) {
     end = { ...start, heightM: height(start, { surface: true, meters: 0 }, 0) };
   }
   if (object.motion === "arc" && !end && !object.end) throw new Error("An arc needs --to");
+  if ((object.via?.length || object.easing) && !end && !object.end)
+    throw new Error("--via and --easing need --to, or --speed with --direction");
   const facing = options.facing === undefined ? undefined : parseDirection(options.facing, shot.cameraStart);
   if (end) {
     const { lat, lon, heightM } = end;
@@ -376,5 +402,51 @@ function moveObject(object: PlacedObject, shot: Shot, options: Options, height: 
   } else if (facing !== undefined) {
     object.start = { ...start, yaw: facing };
     if (object.end) object.end.yaw = facing;
+  } else if (before?.via || object.via) turnWithPath(before ?? object, object);
+  if (object.via && (end || facing !== undefined)) faceAlong(object, facing);
+}
+
+/** Sets the points between A and B, and the slow start and stop. Only the motion "steady" can have them. */
+function setPath(object: PlacedObject, shot: Shot, options: Options, height: Resolver): void {
+  const { via, easing } = options;
+  const points = via?.filter((point) => point !== "none") ?? [];
+  if (points.length && points.length !== via?.length) throw new Error("Use --via none alone");
+  if (
+    easing !== undefined &&
+    easing !== "none" &&
+    easing !== "start" &&
+    easing !== "stop" &&
+    easing !== "both"
+  )
+    throw new Error("--easing must be start, stop, both or none");
+  if (object.motion !== "steady" || options.to === "none") {
+    if (points.length || (easing && easing !== "none"))
+      throw new Error("Only an object with --motion steady and a position B can have --via or --easing");
+    // A fall, a jump and an object that stays have no points and no easing.
+    delete object.via;
+    delete object.easing;
+    return;
   }
+  if (points.length) object.via = points.map((point) => relative(shot.cameraStart, point, height));
+  else if (via) delete object.via;
+  if (easing === "none") delete object.easing;
+  else if (easing) object.easing = easing;
+}
+
+/** The distance from the last point to B that gives the complete path its length. */
+function lastLeg(object: PlacedObject, endAt: (distance: number) => GeoPoint, meters: number): number {
+  const lengthTo = (distance: number): number =>
+    pathLengthM({ start: object.start, via: object.via, end: { ...endAt(distance), yaw: 0 } });
+  const shortest = lengthTo(0);
+  if (shortest >= meters)
+    throw new PathTooLong(
+      `The path to the last point is ${shortest.toFixed(0)} m long. At this speed, the object goes ${meters.toFixed(0)} m`,
+    );
+  let [low, high] = [0, meters];
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2;
+    if (lengthTo(middle) < meters) low = middle;
+    else high = middle;
+  }
+  return high;
 }

@@ -1,9 +1,10 @@
 import { toDegrees } from "./angles.ts";
 import { cameraAt, type FramePosition, horizontalFov, projectObject } from "./camera.ts";
 import { definitionFor } from "./catalog.ts";
-import { aboveSeaLevelM, distanceM } from "./geo.ts";
-import { type ObjectDefinition, SENSOR_WIDTH_MM, type Shot } from "./model.ts";
-import { describeMotion, placementAt } from "./motion.ts";
+import { aboveSeaLevelM, distanceM, type GeoPoint } from "./geo.ts";
+import { type ObjectDefinition, type PlacedObject, SENSOR_WIDTH_MM, type Shot } from "./model.ts";
+import { describeMotion, placementAt, pointTime, steadyFacts } from "./motion.ts";
+import { pathLengthM } from "./path.ts";
 
 export const EXPORT_WIDTH = 1920;
 export const EXPORT_HEIGHT = 1080;
@@ -78,6 +79,55 @@ export const inFrame = (at: FramePosition): boolean =>
 
 const round = (value: number, digits: number): number => Number(value.toFixed(digits));
 
+const POSITION_STEPS = 24;
+
+interface PathData {
+  averageSpeedMps?: number;
+  highestSpeedMps?: number;
+  pathLengthM?: number;
+  /** The points between A and B, and the time at which the object is there. */
+  via?: (GeoPoint & { aboveSeaLevelM: number; seconds: number })[];
+  easing?: PlacedObject["easing"];
+  positions?: ReturnType<typeof positions>;
+}
+
+/** The facts about the path of an object that moves. A straight path at a constant speed has no list of positions. */
+function pathData(shot: Shot, object: PlacedObject): PathData {
+  const { end, motion, via, easing } = object;
+  if (!end) return {};
+  if (motion !== "steady") return { averageSpeedMps: round(pathLengthM(object) / shot.clipSeconds, 2) };
+  const { lengthM, averageMps, highestMps } = steadyFacts(object, shot.clipSeconds);
+  return {
+    averageSpeedMps: round(averageMps, 2),
+    highestSpeedMps: round(highestMps, 2),
+    pathLengthM: round(lengthM, 2),
+    ...(via?.length && {
+      via: via.map((point, i) => ({
+        ...point,
+        aboveSeaLevelM: round(aboveSeaLevelM(point), 2),
+        seconds: round(pointTime(object, i) * shot.clipSeconds, 2),
+      })),
+    }),
+    ...(easing && { easing }),
+    ...((via?.length || easing) && { positions: positions(shot, object) }),
+  };
+}
+
+/** The place and the center in the frame at equal intervals of the clip. */
+function positions(shot: Shot, object: PlacedObject) {
+  return Array.from({ length: POSITION_STEPS + 1 }, (_, i) => {
+    const t = i / POSITION_STEPS;
+    const { lat, lon, heightM, yaw } = placementAt(object, t, shot.clipSeconds);
+    const at = projectObject(cameraAt(shot, t), { lat, lon, heightM, yaw }, object.sizeM);
+    return {
+      seconds: round(t * shot.clipSeconds, 3),
+      // 7 digits of a degree are approximately 1 cm.
+      place: { lat: round(lat, 7), lon: round(lon, 7), heightM: round(heightM, 2), yaw: round(yaw, 1) },
+      frame: at && { xPercent: round(at.xPercent, 2), yPercent: round(at.yPercent, 2) },
+    };
+  });
+}
+
 /** The facts about a shot for the person or the program that makes the final image. */
 export function exportData(
   shot: Shot,
@@ -138,7 +188,7 @@ export function exportData(
         category: definition.category,
         sizeM: object.sizeM,
         motion: object.end ? object.motion : "none",
-        ...(object.end && { averageSpeedMps: speed(distanceM(object.start, object.end)) }),
+        ...pathData(shot, object),
         motionNotes: describeMotion(object, definition, shot.clipSeconds),
       };
     }),

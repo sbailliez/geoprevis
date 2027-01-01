@@ -33,7 +33,8 @@ function plannedPositions(data: ShotData, id: string | undefined, vertical: bool
   return Array.from({ length: PLAN_STEPS + 1 }, (_, i) => {
     const t = i / PLAN_STEPS;
     const camera = cameraAt({ cameraStart: a.camera, cameraEnd: b.camera }, t);
-    const place = placementAt({ start, end, motion }, t, data.clipSeconds, terminalMps);
+    const path = { start, end, motion, via: object.via, easing: object.easing } as const;
+    const place = placementAt(path, t, data.clipSeconds, terminalMps);
     const frame = projectObject(camera, place, object.sizeM);
     if (!frame) throw new Error("The object goes behind the camera");
     return vertical ? frame.yPercent : frame.xPercent;

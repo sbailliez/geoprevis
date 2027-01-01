@@ -46,6 +46,8 @@ Commands for a script or an agent. Each one accepts --json.
         [--facing <direction>]                 Front of the object
         [--to <forward,right,up> | none]       Position B, in meters from camera A
         [--direction <direction> --speed <speed>]   Calculate position B
+        [--via <forward,right,up>]... [--via none]  Points between A and B
+        [--easing start|stop|both|none]        Start slowly, stop slowly, or both
         [--motion steady|fall|arc] [--label <text>] [--remove]
 
   A direction is a compass angle, or left, right, away or toward for camera A.

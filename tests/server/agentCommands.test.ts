@@ -81,6 +81,51 @@ it("tells where an object is between A and B", async () => {
   expect(warnings[0]).toContain("only between A and B");
 });
 
+it("moves an object through points with a slow start and stop", async () => {
+  const through = ["--at", "60,-30,-10", "--via", "80,-10,-10", "--via", "80,10,-10", "--to", "60,30,-10"];
+  const report = JSON.parse(await geoprevis("object", dir, "1A", "sedan", ...through, "--json"));
+  expect(report.objects[0].pathLengthM).toBeGreaterThan(70);
+  expect(report.objects[0].via).toHaveLength(2);
+  const made = (await shot())?.objects[0];
+  // The front looks where the object goes: away at A, and toward the camera at B.
+  expect(made?.start.yaw).toBeGreaterThan(20);
+  expect(made?.start.yaw).toBeLessThan(70);
+  expect(made?.end?.yaw).toBeGreaterThan(110);
+
+  const slow = await geoprevis("object", dir, "1A", "sedan-1", "--easing", "both", "--facing", "left");
+  expect(slow).toContain("accelerates and brakes");
+  const sideways = (await shot())?.objects[0];
+  expect(sideways?.start.yaw).toBe(270);
+  // The object keeps its angle to the path.
+  const turn = (made?.end?.yaw ?? 0) - (made?.start.yaw ?? 0);
+  expect(sideways?.end?.yaw).toBeCloseTo((270 + turn) % 360, 3);
+
+  await geoprevis("object", dir, "1A", "sedan-1", "--motion", "arc");
+  const jump = (await shot())?.objects[0];
+  expect(jump?.motion).toBe("arc");
+  expect(Object.keys(jump ?? {})).not.toContain("via");
+  expect(Object.keys(jump ?? {})).not.toContain("easing");
+});
+
+it("calculates position B from a speed and the length of the path", async () => {
+  const through = ["--at", "60,-30,-10", "--via", "80,0,-10", "--direction", "right", "--speed"];
+  const speedOf = async (...args: string[]) =>
+    JSON.parse(await geoprevis("object", dir, "1A", "sedan", ...through, ...args, "--json")).objects.at(-1);
+  expect(await speedOf("40mph")).toMatchObject({ averageSpeedMps: 17.88, pathLengthM: 71.53 });
+  expect(await speedOf("40mph", "--easing", "both")).toMatchObject({ highestSpeedMps: 17.88 });
+  expect(await failure("object", dir, "1A", "sedan", ...through, "5mph")).toContain("the last point is");
+});
+
+it("refuses points without a movement", async () => {
+  const add = ["object", dir, "1A", "sedan", "--at", "60,0,-10"];
+  expect(await failure(...add, "--via", "70,0,-10")).toContain("--to");
+  expect(await failure(...add, "--easing", "start", "--motion", "fall", "--to", "60,0,-20")).toContain(
+    "steady",
+  );
+  expect(await failure(...add, "--easing", "slow", "--to", "90,0,-10")).toContain("start, stop, both");
+  expect((await shot())?.objects).toEqual([]);
+});
+
 it("does not change the file after an error", async () => {
   const before = await store.read();
   expect(await failure("object", dir, "1A", "dragon", "--at", "1,2,3")).toContain("geoprevis types");

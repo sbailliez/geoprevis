@@ -4,6 +4,7 @@ import { exportConflict, exportData, exportMoments, inFrame } from "./exportShot
 import { distanceM } from "./geo.ts";
 import type { ObjectDefinition, PlacedObject, Project, Shot } from "./model.ts";
 import { placementAt } from "./motion.ts";
+import { pathPoints } from "./path.ts";
 
 const STEPS = 24;
 const TRACK_STEPS = 4;
@@ -88,11 +89,16 @@ function objectWarnings(
     warnings.push("no exported image shows it, because it is in the frame only between A and B");
   else if (visible.every((f) => Math.max(f.widthPercent, f.heightPercent) < SMALL_PERCENT))
     warnings.push(`it fills less than ${SMALL_PERCENT} % of the frame`);
-  const { start, end, motion } = object;
-  if (end && motion === "steady" && definition.placement === "ground") {
-    const rise = Math.abs(end.heightM - start.heightM);
-    if (rise > 2 && rise > STEEP * distanceM(start, { ...end, heightM: start.heightM }))
-      warnings.push(`its height changes by ${rise.toFixed(0)} m. One end can be on a roof`);
+  if (object.end && object.motion === "steady" && definition.placement === "ground") {
+    const points = pathPoints(object);
+    const rises = points.slice(1).map((to, i) => {
+      const from = points[i] ?? to;
+      const rise = Math.abs(to.heightM - from.heightM);
+      return rise > 2 && rise > STEEP * distanceM(from, { ...to, heightM: from.heightM }) ? rise : 0;
+    });
+    const rise = Math.max(...rises);
+    const where = points.length > 2 ? "One end or point" : "One end";
+    if (rise) warnings.push(`its height changes by ${rise.toFixed(0)} m. ${where} can be on a roof`);
   }
   return warnings.map((text) => `${object.id}: ${text}`);
 }
@@ -112,11 +118,12 @@ export function reportText(report: ShotReport): string {
       lines.push(`     ${id}: ${where}, base ${place.aboveSeaLevelM.toFixed(1)} m above sea`);
     }
   }
-  for (const { id, motionNotes, track: points } of report.objects) {
+  for (const { id, motionNotes, track: points, via } of report.objects) {
     if (report.moments.length > 1) {
       const parts = points.map(({ seconds, frame }) => `${seconds} s ${frame?.inFramePercent ?? 0} %`);
       lines.push(`  ${id}: part in the frame at ${parts.join(", ")}`);
     }
+    if (via) lines.push(`  ${id}: goes through its points at ${via.map((p) => `${p.seconds} s`).join(", ")}`);
     if (motionNotes.length) lines.push(`  ${id}: ${motionNotes.map((note) => note.text).join(", ")}`);
   }
   for (const warning of report.warnings) lines.push(`  WARNING  ${warning}`);

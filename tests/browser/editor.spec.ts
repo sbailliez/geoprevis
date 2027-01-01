@@ -10,6 +10,7 @@ import { ProjectStore } from "../../server/projectStore.ts";
 import { addObject } from "../../src/core/addObject.ts";
 import { allDefinitions } from "../../src/core/catalog.ts";
 import { emptyProject, type Project } from "../../src/core/model.ts";
+import { pathLengthM } from "../../src/core/path.ts";
 import { CITY, writeCity } from "../fixtures/city.ts";
 
 const root = join(import.meta.dirname, "..", "..");
@@ -141,6 +142,46 @@ test("moves an object to the east, then goes back with undo", async ({ editor, s
     .toBeGreaterThan((first?.start.lon ?? 0) + 0.0001);
 });
 
+test("makes a point on a path, moves it, and goes back with undo", async ({ editor, store }) => {
+  const object = async () => (await saved(editor, store)).shots[0]?.objects[0];
+  await placeOnGround(editor, "Person, 6 ft");
+  await expect(editor.getByRole("button", { name: "+ Add point" })).toBeHidden();
+  await press(editor, "Moves");
+  await press(editor, "10 m");
+  await press(editor, "Move the object east");
+  await press(editor, "+ Add point");
+  await expect(editor.locator(".editor")).toContainText("Position of point 1");
+  await press(editor, "Move the object north");
+  await expect
+    .poll(async () => {
+      const made = await object();
+      return (made?.via?.[0]?.lat ?? 0) - (made?.start.lat ?? 0);
+    })
+    .toBeGreaterThan(0.00005);
+  const made = await object();
+  const point = made?.via?.[0];
+  expect(point?.lon).toBeCloseTo(((made?.start.lon ?? 0) + (made?.end?.lon ?? 0)) / 2, 6);
+  // The line is longer than 10 m, because it goes through the point.
+  await expect(editor.locator(".readout")).toContainText("Person, 6 ft: 23 m at");
+
+  await editor.getByLabel("Speed of the object").selectOption("Starts slowly");
+  await expect(editor.locator(".readout")).toContainText("accelerates with");
+  await expect.poll(async () => (await object())?.easing).toBe("start");
+
+  // The point stays when A moves.
+  await press(editor, "Go to A");
+  await press(editor, "Move the object west");
+  await expect.poll(async () => (await object())?.start.lon).toBeLessThan((made?.start.lon ?? 0) - 0.00005);
+  expect((await object())?.via).toEqual([point]);
+
+  await press(editor, "Go to point 1");
+  await press(editor, "Remove point");
+  await expect.poll(async () => (await object())?.via).toBeUndefined();
+  await press(editor, "Undo");
+  await expect.poll(async () => (await object())?.via).toEqual([point]);
+  await expect(editor.getByRole("button", { name: "Go to point 1" })).toBeVisible();
+});
+
 test("makes a shot without a dialog and refuses a number that exists", async ({ editor, store }) => {
   await editor.locator(".current").click();
   await editor.getByLabel("Number").fill("1A");
@@ -202,6 +243,16 @@ test("finds the surface and exports without a window", async ({ store }) => {
   expect(car?.end?.heightM).toBeCloseTo(CITY.heightM, 1);
   // The tower is there, and its roof is the highest surface.
   expect(person?.start.heightM).toBeCloseTo(CITY.heightM + 100, 1);
+  await editObject(store, folders, "1B", "taxi", {
+    at: "60,5,surface",
+    via: ["80,5,surface"],
+    speed: "25mph",
+    direction: "right",
+  });
+  const taxi = (await store.read()).project.shots[1]?.objects[2];
+  expect(taxi?.via?.[0]?.heightM).toBeCloseTo(CITY.heightM, 1);
+  expect(taxi?.end?.heightM).toBeCloseTo(CITY.heightM, 1);
+  expect(taxi && pathLengthM(taxi)).toBeCloseTo(25 * 0.44704 * 4, 1);
   const heights = JSON.parse(await readSurface(store, folders, "1B", ["60,0", "200,0"], { json: true }));
   expect(heights[1].aboveSeaLevelM - heights[0].aboveSeaLevelM).toBeCloseTo(100, 1);
   const { text, problems } = await renderShots(store, folders, { shot: ["1B"], json: true });
