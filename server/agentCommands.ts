@@ -251,6 +251,7 @@ export async function editShot(
   const { remove, rename, copy } = options;
   if ([remove, rename !== undefined, copy !== undefined].filter(Boolean).length > 1)
     throw new Error("Use only one of --remove, --rename and --copy");
+  if (remove && options.position !== undefined) throw new Error("Use --position without --remove");
   const finalId = rename ?? copy ?? id;
   const project = await change(store, folders, (draft, height) => {
     if (remove || rename !== undefined || copy !== undefined) findShot(draft, id);

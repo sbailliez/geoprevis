@@ -243,6 +243,108 @@ test("copies, sorts and removes shots with the keyboard, also the last one", asy
   await expect.poll(ids).toEqual(["5"]);
 });
 
+/** Opens a project with the shots 1 to 5 and the fields of one shot. */
+async function openFields(page: Page, store: ProjectStore, id: string): Promise<void> {
+  const { project, revision } = await store.read();
+  const shots = ["1", "2", "3", "4", "5"].map((n) => ({
+    ...structuredClone(project.shots[0] as Project["shots"][number]),
+    id: n,
+    name: `Name ${n}`,
+  }));
+  await store.write({ ...project, shots }, revision);
+  await page.reload();
+  await expect(page.locator(".tiles")).toContainText("City loaded");
+  await page.locator(".current").click();
+  await press(page, `Change shot ${id}`);
+}
+
+/** Clicks before the page draws the next frame, as a fast hand does. */
+async function clickBeforeFrame(page: Page, name: string | RegExp, clickCount = 1): Promise<void> {
+  const box = await page.getByRole("button", { name, exact: true }).boundingBox();
+  if (!box) throw new Error("no button");
+  await page.evaluate(() => {
+    const real = window.requestAnimationFrame;
+    const held: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (callback) => held.push(callback);
+    Object.assign(window, {
+      release() {
+        window.requestAnimationFrame = real;
+        for (const callback of held) real(callback);
+      },
+    });
+  });
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { clickCount });
+  await page.evaluate(() => (window as unknown as { release(): void }).release());
+}
+
+test("moves a shot to the correct place before the next frame", async ({ editor, store }) => {
+  const ids = async () => (await saved(editor, store)).shots.map((s) => s.id).join();
+  await openFields(editor, store, "3");
+  await editor.getByLabel("Description").fill("Night");
+  await clickBeforeFrame(editor, "Move down");
+  await expect.poll(ids).toBe("1,2,4,3,5");
+  await press(editor, "Change shot 1");
+  await clickBeforeFrame(editor, "Move down", 2);
+  await expect.poll(ids).toBe("2,4,1,3,5");
+});
+
+test("selects a shot with a new number before the next frame", async ({ editor, store }) => {
+  await openFields(editor, store, "3");
+  await editor.getByLabel("Number").fill("9");
+  await clickBeforeFrame(editor, /^3 ?Name 3$/);
+  await expect(editor.locator(".current")).toContainText("9Name 3");
+  await editor.locator(".current").click();
+  await press(editor, "Change shot 9");
+  await editor.getByLabel("Number").fill("8");
+  await clickBeforeFrame(editor, "Change shot 9");
+  await expect(editor.locator(".shots [aria-current]")).toContainText("8Name 3");
+});
+
+test("keeps the open fields on their shot when another program changes the project", async ({
+  editor,
+  store,
+}) => {
+  const change = async (edit: (project: Project) => void) => {
+    const project = await saved(editor, store);
+    edit(project);
+    await store.write(project, (await store.read()).revision);
+  };
+  const ids = async () => (await saved(editor, store)).shots.map((s) => s.id).join();
+  const row = (id: string) => editor.locator(".shots li", { hasText: id });
+  await openFields(editor, store, "3");
+  const number = editor.getByLabel("Number");
+  await number.fill("3");
+  await change((p) => {
+    if (p.shots[4]) p.shots[4].name = "New text";
+  });
+  await expect(row("New text")).toBeVisible();
+  await number.pressSequentially("B");
+  await number.press("Enter");
+  await expect.poll(ids).toBe("1,2,3B,4,5");
+
+  await change((p) => {
+    if (p.shots[2]) p.shots[2].id = "7";
+    if (p.shots[0]) p.shots[0].name = "Other text";
+  });
+  await expect(row("Other text")).toBeVisible();
+  await expect(number).toHaveValue("7");
+
+  await editor.getByLabel("Description").fill("For shot 7 only");
+  await change((p) => {
+    p.shots.splice(2, 1);
+  });
+  await expect(editor.locator(".message")).toContainText("Shot 7 is not in the project");
+  await expect(editor.getByRole("button", { name: "Make the shot" })).toBeVisible();
+  await expect.poll(ids).toBe("1,2,4,5");
+  expect(JSON.stringify(await saved(editor, store))).not.toContain("For shot 7 only");
+
+  // Without the fields, the editor goes to the shot that changes.
+  await change((p) => {
+    if (p.shots[0]) p.shots[0].name = "Last text";
+  });
+  await expect(editor.locator(".shots [aria-current]")).toContainText("Last text");
+});
+
 test("shows a conflict when the file changed", async ({ editor, store }) => {
   // Without this, the editor shows the other project before the click.
   await editor.route("**/api/project", (route) =>

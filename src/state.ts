@@ -39,6 +39,8 @@ export class AppState {
   view: CameraKey = FALLBACK_VIEW;
   detail: Detail = "draft";
   showAllPaths = false;
+  /** The fields that change the selected shot. While they are open, `load` keeps their shot or closes them. */
+  shotFields = { open: (): boolean => false, close: (_id: string): void => {} };
   /** The object type that the next click puts in the scene. */
   placing: string | undefined;
   /** It goes up with each change of the project, the shot or the selection. */
@@ -133,7 +135,14 @@ export class AppState {
     this.future = [];
     // If the shot is not there, the next one is the best choice.
     const at = this.project.shots.findIndex((s) => s.id === this.shotId);
-    this.travel({ project, shotId: (project.shots[at] ?? project.shots.at(-1))?.id }, false);
+    const open = previous && this.shotFields.open();
+    const keep = !open
+      ? undefined
+      : project.shots.some((s) => s.id === previous.id)
+        ? previous.id
+        : renamedShot(this.project.shots, project.shots, previous.id);
+    this.travel({ project, shotId: (project.shots[at] ?? project.shots.at(-1))?.id }, false, keep);
+    if (open && !keep) this.shotFields.close(previous.id);
     const { shot } = this;
     if (!shot || shot.id !== previous?.id) return;
     if (!sameView(shot.cameraStart, previous.cameraStart)) this.selectShot(shot.id);
@@ -141,19 +150,25 @@ export class AppState {
     if (added) this.select({ objectId: added.id });
   }
 
-  private travel({ project, shotId }: Step, save = true): void {
+  private travel({ project, shotId }: Step, save = true, keep?: string): void {
     this.stop();
     this.lastEdit = Number.NEGATIVE_INFINITY;
     const { shot } = this;
     const before = new Map(this.project.shots.map((s) => [s.id, JSON.stringify(s)]));
     const changed = project.shots.find((s) => before.get(s.id) !== JSON.stringify(s));
     const newId = shot && renamedShot(this.project.shots, project.shots, shot.id);
+    const renamed = project.shots.find((s) => s.id === newId);
     this.replace(project, save);
     // A new number is the same shot, so the camera does not move.
-    if (newId && changed?.id === newId && sameView(changed.cameraStart, shot.cameraStart))
-      this.shotId = newId;
+    if (
+      shot &&
+      renamed &&
+      renamed.id === (keep ?? changed?.id) &&
+      sameView(renamed.cameraStart, shot.cameraStart)
+    )
+      this.shotId = renamed.id;
     // Show the shot that changes. The current shot or object can be absent in this project.
-    const next = changed?.id ?? this.shot?.id ?? shotId;
+    const next = keep ?? changed?.id ?? this.shot?.id ?? shotId;
     if (next !== this.shotId) this.selectShot(next);
     if (!this.object) this.objectId = this.shot?.objects[0]?.id;
   }

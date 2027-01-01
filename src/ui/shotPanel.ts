@@ -102,7 +102,7 @@ function shotMessage(state: AppState, onUndo: () => void) {
 function shotEditor(
   state: AppState,
   on: {
-    /** The shots in the list. With a filter, a shot moves past the shots that you see. */
+    /** The present shots that the filter shows. A shot moves past the shots that you see. */
     visible(): Shot[];
     copied(from: string): void;
     removed(id: string): void;
@@ -157,9 +157,10 @@ function shotEditor(
   );
   /** The shot that changes places with the selected shot. */
   const neighbor = (by: number): Shot | undefined => {
-    const inList = on.visible().some((shot) => shot.id === state.shotId);
-    const shots = inList ? on.visible() : state.project.shots;
-    return shots[shots.findIndex((shot) => shot.id === state.shotId) + by];
+    const selected = (shot: Shot): boolean => shot.id === state.shotId;
+    const visible = on.visible();
+    const shots = visible.some(selected) ? visible : state.project.shots;
+    return shots[shots.findIndex(selected) + by];
   };
   const mover = (text: string, by: number): HTMLButtonElement =>
     button(text, `${text} in the list`, () => {
@@ -292,7 +293,7 @@ export function shotPage(state: AppState, close: () => void): Page {
     currentRow()?.focus();
   });
   const editor = shotEditor(state, {
-    visible: () => found,
+    visible: () => visible(),
     copied: (from) => {
       message.show(`Shot ${state.shotId} is a copy of ${from}.`);
       editor.open();
@@ -315,7 +316,17 @@ export function shotPage(state: AppState, close: () => void): Page {
   const heading = pageTitle("Shots", close);
   heading.append(sort);
 
-  let found: Shot[] = [];
+  const searchWords = (): string[] => filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const visible = (): Shot[] => {
+    const words = searchWords();
+    return state.project.shots.filter((shot) => {
+      const text = `${shot.id} ${shot.name} ${shot.notes}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+  };
+  // Before the next frame, a row can hold the old number of the shot that the fields changed.
+  const presentId = ({ id }: Shot): string | undefined =>
+    state.project.shots.some((shot) => shot.id === id) ? id : state.shotId;
   const empty = h("li", { className: "empty" });
   list.append(empty);
   // The rows stay in the page. A new row between the press and the release of the mouse loses the click.
@@ -323,12 +334,13 @@ export function shotPage(state: AppState, close: () => void): Page {
   const addRow = (): ReturnType<typeof shotRow> => {
     const row = shotRow(
       (shot) => {
-        state.selectShot(shot.id);
+        state.selectShot(presentId(shot));
         close();
       },
       (shot) => {
-        if (editing && shot.id === state.shotId) return edit(false);
-        if (shot.id !== state.shotId) state.selectShot(shot.id);
+        const id = presentId(shot);
+        if (editing && id === state.shotId) return edit(false);
+        if (id !== state.shotId) state.selectShot(id);
         edit(true);
         editor.open();
       },
@@ -337,11 +349,7 @@ export function shotPage(state: AppState, close: () => void): Page {
     return row;
   };
   const draw = (): void => {
-    const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
-    found = state.project.shots.filter((shot) => {
-      const text = `${shot.id} ${shot.name} ${shot.notes}`.toLowerCase();
-      return words.every((word) => text.includes(word));
-    });
+    const found = visible();
     for (const [i, shot] of found.entries()) {
       const row = rows[i] ?? addRow();
       rows[i] = row;
@@ -349,7 +357,7 @@ export function shotPage(state: AppState, close: () => void): Page {
     }
     for (const row of rows.splice(found.length)) row.element.remove();
     empty.hidden = found.length > 0;
-    empty.textContent = words.length ? "No shot has this text." : "This project has no shots.";
+    empty.textContent = searchWords().length ? "No shot has this text." : "This project has no shots.";
     sort.ariaDisabled = `${isSorted(state.project)}`;
     message.update();
     if (!editing) return;
@@ -357,16 +365,28 @@ export function shotPage(state: AppState, close: () => void): Page {
     currentRow()?.scrollIntoView({ block: "nearest" });
   };
   let drawn = -1;
+  const element = h(
+    "div",
+    { className: "page drill", hidden: true },
+    heading,
+    filter,
+    list,
+    message.element,
+    bottom,
+  );
+  state.shotFields = {
+    open: () => editing && !element.hidden,
+    close: (id) => {
+      // The fields show the new shot before they lose the focus. Thus their text cannot go to it.
+      editor.update();
+      edit(false);
+      message.show(`Shot ${id} is not in the project after a change by a different program.`);
+      // Without a focus in a field, the letters that a person types move the camera.
+      filter.focus();
+    },
+  };
   return {
-    element: h(
-      "div",
-      { className: "page drill", hidden: true },
-      heading,
-      filter,
-      list,
-      message.element,
-      bottom,
-    ),
+    element,
     update() {
       if (drawn === state.version) return;
       drawn = state.version;

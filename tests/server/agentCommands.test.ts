@@ -75,6 +75,7 @@ it("renames, copies, moves and removes a shot", async () => {
   expect(await failure("shot", dir, "9", "--rename", "4")).toContain("Shots: 3, 2");
   expect(await failure("shot", dir, "2", "--position", "3")).toContain("from 1 to 2");
   expect(await failure("shot", dir, "2", "--remove", "--copy", "4")).toContain("only one of");
+  expect(await failure("shot", dir, "2", "--remove", "--position", "1")).toContain("without --remove");
   await geoprevis("shot", dir, "3", "--remove");
   expect(await ids()).toEqual(["2"]);
 });
