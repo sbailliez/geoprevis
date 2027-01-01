@@ -32,9 +32,16 @@ The model can still change something. The guide makes the intention clear, and i
 
 This is shot `1A` of the demo project. The city is fictional. The lens is 24 mm and the clip is 4 seconds.
 
-| First frame: `1A_start_guide.jpg` | Last frame: `1A_end_guide.jpg` |
-| :---: | :---: |
-| ![Camera A: the helicopter is right of the center, at 107 m](../assets/frame-a.jpg) | ![Camera B: the helicopter is farther to the right and the camera is higher](../assets/frame-b.jpg) |
+| | First frame | Last frame, 4 seconds later |
+| :---: | :---: | :---: |
+| **geoprevis** | ![Guide A: the helicopter is right of the center, at 107 m](../assets/frame-a.jpg) | ![Guide B: the helicopter is farther to the right and the camera is higher](../assets/frame-b.jpg) |
+| **Nano Banana 3** | ![The same view as a realistic picture with brick and glass buildings](../assets/result-a.jpg) | ![The same buildings and light from the second camera](../assets/result-b.jpg) |
+
+Veo 3.1 made this clip from the two realistic frames. You can also open [the video file](../assets/result.mp4).
+
+![The generated clip: the helicopter flies to the right while the camera moves forward](../assets/result.webp)
+
+These are the results of one attempt for each image and for the clip, with the prompts on this page. Different attempts give different results.
 
 The export also gives the numbers. This is a part of [the data file](../assets/example-shot.json):
 
@@ -47,51 +54,74 @@ The export also gives the numbers. This is a part of [the data file](../assets/e
 
 ### Step 1: Make the First Frame With Nano Banana
 
-Send the guide as the first image. Then add the pictures that show how things look, for example a photo of the helicopter. Save this prompt as `prompts/1A_start.txt`:
+Save this prompt as `prompts/1A_start.txt`:
 
 ```text
 Image 1 is a 3D layout of the shot. Keep its camera, lens, perspective and composition exactly.
-Image 2 shows the helicopter. Use its shape, paint and details.
 
 Turn the layout into a realistic film frame: late afternoon sun from the left, light haze,
-glass and brick buildings, people and cars too small to see clearly.
+glass and brick buildings with real roofs, and a real park and river.
 
 Keep each building at its position, with its size and its outline.
-The helicopter is an AW139, 16.65 m long, 107 m from the camera. Its center is 65 % from the
-left and 50 % from the top, and it fills 14 % of the width. It flies to the right, away from us.
+The yellow helicopter is an AW139, 16.65 m long, 107 m from the camera. Its center is 65 % from
+the left and 50 % from the top, and it fills 14 % of the width. It flies to the right, away from us.
 
 Replace the simple shapes with real materials. Do not add a second aircraft, text or a border.
 ```
+
+Save this program as `image.ts`. Its arguments are the output, the prompt and the images in their order:
 
 ```ts
 import { readFile, writeFile } from "node:fs/promises";
 import { GoogleGenAI } from "@google/genai";
 
-const ai = new GoogleGenAI({}); // It reads GEMINI_API_KEY.
-const image = async (path: string) => ({
-  type: "image" as const,
-  mime_type: "image/jpeg" as const,
-  data: await readFile(path, "base64"),
-});
-
-const result = await ai.interactions.create({
+const [out, prompt, ...images] = process.argv.slice(2) as [string, string, ...string[]];
+const ai = new GoogleGenAI({ vertexai: true, project: "your-project-id", location: "global" });
+const parts = await Promise.all(
+  images.map(async (path) => ({
+    inlineData: { mimeType: "image/jpeg", data: await readFile(path, "base64") },
+  })),
+);
+const result = await ai.models.generateContent({
   model: "gemini-nano-banana-3",
-  input: [
-    await image("exports/1A_start_guide.jpg"),
-    await image("refs/helicopter.jpg"),
-    { type: "text", text: await readFile("prompts/1A_start.txt", "utf8") },
-  ],
-  response_format: { type: "image", mime_type: "image/jpeg", aspect_ratio: "16:9", image_size: "2K" },
+  contents: [{ role: "user", parts: [...parts, { text: await readFile(prompt, "utf8") }] }],
+  config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "16:9", imageSize: "2K" } },
 });
-await writeFile("frames/1A_start.jpg", Buffer.from(result.output_image?.data ?? "", "base64"));
+const image = result.candidates?.[0]?.content?.parts?.find((part) => part.inlineData && !part.thought);
+if (!image?.inlineData?.data) throw new Error(JSON.stringify(result));
+await writeFile(out, Buffer.from(image.inlineData.data, "base64"));
 ```
+
+```sh
+npm install @google/genai
+gcloud auth application-default login
+mkdir -p frames
+node image.ts frames/1A_start.jpg prompts/1A_start.txt exports/1A_start_guide.jpg
+```
+
+To get a specific helicopter, actor or car, add its photo as image 2 and write what it is: "Image 2 shows the helicopter. Use its shape, paint and details."
 
 ### Step 2: Make the Last Frame
 
-Do the same with `1A_end_guide.jpg` and the numbers of the last frame. Add the finished first frame as one more image, and add this line to the prompt:
+The finished first frame is now image 2, so the light and the materials stay the same. Save this prompt as `prompts/1A_end.txt`:
 
 ```text
-Image 3 is the first frame of the same shot. Keep its light, colors, materials and helicopter.
+Image 1 is a 3D layout of the last frame of a shot. Keep its camera, lens, perspective and
+composition exactly. Image 2 is the finished first frame of the same shot, 4 seconds earlier.
+
+Turn image 1 into a realistic film frame that belongs to the same shot. Each building in image 1
+is the same building as in image 2, seen from a camera that is farther forward and 5 m higher.
+Use the same light, haze, colors, materials, roofs and helicopter as image 2.
+
+Keep each building at its position in image 1, with its size and its outline.
+The yellow AW139 helicopter is 121 m from the camera. Its center is 85 % from the left and 46 %
+from the top, and it fills 13 % of the width. It flies to the right, away from us.
+
+Do not copy the camera position of image 2. Do not add a second aircraft, text or a border.
+```
+
+```sh
+node image.ts frames/1A_end.jpg prompts/1A_end.txt exports/1A_end_guide.jpg frames/1A_start.jpg
 ```
 
 ### Step 3: Make the Clip With Veo
@@ -99,10 +129,12 @@ Image 3 is the first frame of the same shot. Keep its light, colors, materials a
 Veo gets the two finished frames, not the guides. The prompt describes only what moves. Save it as `prompts/1A_video.txt`:
 
 ```text
-One continuous shot, 4 seconds. The helicopter flies at a constant 40 mph to the right and away
-from the camera. The camera moves forward slowly, at 28 mph, and rises 5 m. It does not turn.
-The buildings do not move or change.
+One continuous shot, 4 seconds. The yellow helicopter flies at a constant 40 mph to the right and
+away from the camera, and its rotor turns. The camera moves forward slowly, at 28 mph, and rises
+5 m. It does not turn. The buildings do not move or change.
 ```
+
+Save this program as `video.ts` and run `node video.ts`:
 
 ```ts
 import { readFile, writeFile } from "node:fs/promises";
@@ -117,12 +149,15 @@ const image = async (path: string) => ({
 
 let operation = await ai.models.generateVideos({
   model: "veo-3.1-generate-001",
-  prompt: await readFile("prompts/1A_video.txt", "utf8"),
-  image: await image("frames/1A_start.jpg"),
+  source: {
+    prompt: await readFile("prompts/1A_video.txt", "utf8"),
+    image: await image("frames/1A_start.jpg"),
+  },
   config: {
     lastFrame: await image("frames/1A_end.jpg"),
     durationSeconds: 4,
     aspectRatio: "16:9",
+    generateAudio: false,
   },
 });
 while (!operation.done) {
@@ -137,6 +172,15 @@ await writeFile("frames/1A.mp4", Buffer.from(video, "base64"));
 ### Step 4: Compare
 
 Put the result on the guide in an image editor. Look at the horizon, the corners of the buildings and the size of the helicopter. If one of them is different, change the prompt and make that frame again.
+
+In this example, the outlines of the buildings agree with the guide. This is the measured center of the yellow helicopter body, in percent of the frame:
+
+| Frame | Guide | Nano Banana 3 |
+| --- | --- | --- |
+| First | 65.3 from the left, 49.4 from the top | 65.2 from the left, 49.4 from the top |
+| Last | 85.1 from the left, 45.7 from the top | 85.2 from the left, 45.9 from the top |
+
+Some details are different. The far shore has more buildings than the guide, and the roofs have new equipment.
 
 ## Settings That Agree
 
@@ -161,7 +205,7 @@ Model names change frequently. Read the page of Google before you start.
 
 | Model | ID in the examples | Access |
 | --- | --- | --- |
-| [Nano Banana 3](https://ai.google.dev/gemini-api/docs/image-generation) | `gemini-nano-banana-3` | Gemini API |
+| [Nano Banana 3](https://ai.google.dev/gemini-api/docs/image-generation) | `gemini-nano-banana-3` | Google Cloud, or the Gemini API |
 | [Veo 3.1](https://cloud.google.com/vertex-ai/generative-ai/docs/models/veo/3-1-generate) | `veo-3.1-generate-001` | Google Cloud. The Gemini API does not offer it |
 | [Gemini Omni Flash](https://ai.google.dev/gemini-api/docs/video) | `gemini-omni-1.2-flash` | Gemini API. It also accepts a first and a last frame, from 3 to 10 seconds |
 

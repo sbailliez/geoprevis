@@ -31,12 +31,28 @@ An image model guesses the camera, the scale and the distance. geoprevis gives i
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/frame-a.jpg" alt="First frame: a helicopter above the city, right of the center" width="100%" /><br />
-      <sub><b>First frame</b> &mdash; 24 mm lens, helicopter at 107 m, 65 % from the left.</sub>
+      <img src="docs/assets/frame-a.jpg" alt="First guide: a helicopter above a simple 3D city, right of the center" width="100%" /><br />
+      <sub><b>First frame from geoprevis</b> &mdash; 24 mm lens, helicopter at 107 m, 65 % from the left.</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/frame-b.jpg" alt="Last frame: the helicopter is farther to the right" width="100%" /><br />
+      <img src="docs/assets/result-a.jpg" alt="The same view as a realistic picture" width="100%" /><br />
+      <sub><b>The same frame from Nano Banana 3</b> &mdash; each building and the helicopter stay in position.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/frame-b.jpg" alt="Last guide: the helicopter is farther to the right" width="100%" /><br />
       <sub><b>Last frame, 4 seconds later</b> &mdash; 72 m farther at 40 mph, 85 % from the left.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/result-b.jpg" alt="The second view as a realistic picture with the same buildings and light" width="100%" /><br />
+      <sub><b>The same frame from Nano Banana 3</b> &mdash; the same buildings, light and helicopter.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/result.webp" alt="The generated clip: the helicopter flies to the right while the camera moves forward" width="100%" /><br />
+      <sub><b>The clip from Veo 3.1</b> &mdash; it moves from the first frame to the last frame in 4 seconds.</sub>
     </td>
   </tr>
 </table>
@@ -58,13 +74,12 @@ A prompt for the first frame can thus be exact:
 
 ```text
 Image 1 is a 3D layout of the shot. Keep its camera, lens, perspective and composition exactly.
-Image 2 shows the helicopter. Use its shape, paint and details.
-Turn the layout into a realistic film frame: late afternoon sun from the left, light haze.
-The helicopter is 16.65 m long and 107 m from the camera. Its center is 65 % from the left and
-50 % from the top, and it fills 14 % of the width.
+Turn the layout into a realistic film frame: late afternoon sun from the left, light haze, [...]
+The yellow helicopter is an AW139, 16.65 m long, 107 m from the camera. Its center is 65 % from
+the left and 50 % from the top, and it fills 14 % of the width.
 ```
 
-[The full example](docs/features/reference-frames.md) has each prompt and the code for both models. Google does not permit its own city tiles as input for a model: that page tells you what to send.
+[The full example](docs/features/reference-frames.md) has each prompt, the code for both models and a comparison with the guide. Google does not permit its own city tiles as input for a model: that page tells you what to send.
 
 ## Screenshots
 
