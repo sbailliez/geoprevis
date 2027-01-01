@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { easedProgress } from "../../src/core/easing.ts";
-import { retime } from "../../src/core/retime.ts";
+import { retime, timeExpression } from "../../src/core/retime.ts";
 
 const at = (points: ReturnType<typeof retime>, planned: number): number =>
   points.reduce((a, b) => (Math.abs(b.planned - planned) < Math.abs(a.planned - planned) ? b : a)).clip;
@@ -41,5 +41,39 @@ describe("retime", () => {
     for (const { clip, planned } of points) expect(Number.isFinite(clip + planned)).toBe(true);
     expect(at(points, 2)).toBeCloseTo(2);
     expect(points.at(-1)?.planned).toBe(4);
+  });
+});
+
+describe("the expression for ffmpeg", () => {
+  // ffmpeg refuses an expression with more than 100 levels.
+  const depthOf = (text: string): number => {
+    let [depth, deepest] = [0, 0];
+    for (const letter of text) {
+      if (letter === "(") deepest = Math.max(deepest, ++depth);
+      if (letter === ")") depth -= 1;
+    }
+    return deepest;
+  };
+  const valueAt = (text: string, time: number): number => {
+    const code = text.replaceAll("if(", "choose(");
+    const run = new Function("T", "lt", "choose", `return ${code}`);
+    return run(
+      time,
+      (a: number, b: number) => a < b,
+      (test: boolean, yes: number, no: number) => (test ? yes : no),
+    );
+  };
+
+  it.each([2, 5, 97, 200])("is not deep and gives the planned times for %i positions", (count) => {
+    const measured = Array.from({ length: count }, (_, i) => 100 * (i / (count - 1)) ** 1.5);
+    const points = retime(measured, [0, 20, 100], 4);
+    const text = timeExpression(points);
+    expect(depthOf(text)).toBeLessThan(25);
+    for (const [i, to] of points.entries()) {
+      const from = points[i - 1] ?? to;
+      const middle = (from.clip + to.clip) / 2;
+      expect(valueAt(text, middle)).toBeCloseTo((from.planned + to.planned) / 2, 3);
+    }
+    expect(valueAt(text, 4)).toBeCloseTo(4, 3);
   });
 });

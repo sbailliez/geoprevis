@@ -49,3 +49,22 @@ function valueAt(values: number[], time: number): number {
   const [before = 0, after = before] = values.slice(Math.floor(index));
   return before + (after - before) * (index % 1);
 }
+
+/**
+ * Writes the change of timing as an expression for the setpts filter of ffmpeg. ffmpeg accepts 100 levels at most,
+ * so each `if` divides the list into 2 halves.
+ */
+export function timeExpression(points: TimePoint[]): string {
+  const lines = points.slice(1).map((to, i) => {
+    const from = points[i] ?? to;
+    const rate = (to.planned - from.planned) / (to.clip - from.clip || 1);
+    const text = `${from.planned.toFixed(5)}+(T-${from.clip.toFixed(5)})*${rate.toFixed(5)}`;
+    return { until: to.clip.toFixed(5), text };
+  });
+  const choose = (from: number, to: number): string => {
+    if (to - from <= 1) return lines[from]?.text ?? "T";
+    const middle = (from + to) >> 1;
+    return `if(lt(T,${lines[middle - 1]?.until}),${choose(from, middle)},${choose(middle, to)})`;
+  };
+  return choose(0, lines.length);
+}

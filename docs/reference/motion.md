@@ -27,6 +27,9 @@ buses, trains, aircraft, boats and ships are in `src/core/catalogVehicles.ts`. T
   a line give a straight line.
 - The height never goes above or below the 2 ends of a leg, because its slope at a point is the harmonic mean of the slopes
   before and after it. At a highest or a lowest point, the slope is 0.
+- At a point between a steep leg and a level leg, the level part of the tangent is at most 2 times the level slope of the
+  slower leg. Thus a vertical takeoff or landing stays vertical, and the path has a corner at its point. This limit does not
+  change a path with no height difference.
 - The object moves by the true length of the curve, from 32 samples for each leg. Without a slow start or stop, its speed is
   constant.
 - The direction is the direction of travel plus an angle. The angle at A is `yaw` of A minus the direction of travel at A, and

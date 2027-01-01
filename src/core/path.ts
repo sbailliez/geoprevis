@@ -51,6 +51,7 @@ interface Leg {
 
 /**
  * A centripetal Catmull-Rom curve through the knots, as one cubic for each leg.
+ * The level speed at a knot is at most 2 times that of the slower leg, so a vertical leg stays vertical.
  * The height uses the harmonic mean of the 2 slopes, so it never goes above or below the 2 ends of a leg.
  */
 function legsOf(knots: Vec3[]): Leg[] {
@@ -65,7 +66,10 @@ function legsOf(knots: Vec3[]): Leg[] {
     const whole = timeBefore + timeAfter;
     const [x, y] = sum([timeAfter / whole, before], [timeBefore / whole, after]);
     const up = before[2] * after[2] > 0 ? (2 * before[2] * after[2]) / (before[2] + after[2]) : 0;
-    return [x, y, up];
+    // Without this limit, a steep leg goes to the wrong side first. Legs with no height are always below it.
+    const limit = 2 * Math.min(Math.hypot(before[0], before[1]), Math.hypot(after[0], after[1]));
+    const part = Math.min(1, limit / (Math.hypot(x, y) || 1));
+    return [part * x, part * y, up];
   });
   // At A and B the curve has no bend, so the turn does not concentrate at the nearest point.
   const atEnd = (slope: Vec3 | undefined, next: Vec3 | undefined): Vec3 =>

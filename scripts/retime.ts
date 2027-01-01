@@ -6,7 +6,7 @@ import { cameraAt, projectObject } from "../src/core/camera.ts";
 import { BUILT_IN_OBJECTS } from "../src/core/catalog.ts";
 import type { exportData } from "../src/core/exportShot.ts";
 import { placementAt } from "../src/core/motion.ts";
-import { retime, type TimePoint } from "../src/core/retime.ts";
+import { retime, timeExpression } from "../src/core/retime.ts";
 
 const HELP = `Corrects the timing of a generated clip. ffmpeg is necessary.
 
@@ -39,16 +39,6 @@ function plannedPositions(data: ShotData, id: string | undefined, vertical: bool
     if (!frame) throw new Error("The object goes behind the camera");
     return vertical ? frame.yPercent : frame.xPercent;
   });
-}
-
-/** Writes the change of timing as an expression for the setpts filter of ffmpeg. */
-function timeExpression(points: TimePoint[]): string {
-  return points.slice(1).reduceRight((rest, to, i) => {
-    const from = points[i] ?? to;
-    const rate = (to.planned - from.planned) / (to.clip - from.clip || 1);
-    const line = `${from.planned.toFixed(5)}+(T-${from.clip.toFixed(5)})*${rate.toFixed(5)}`;
-    return rest ? `if(lt(T,${to.clip.toFixed(5)}),${line},${rest})` : line;
-  }, "");
 }
 
 const { values, positionals } = parseArgs({

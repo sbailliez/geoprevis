@@ -145,6 +145,38 @@ describe("direction on a path with points", () => {
   });
 });
 
+describe("takeoff and landing", () => {
+  const ground = { ...at(0, 0), yaw: 90 };
+  const far = { ...at(0, 100, 30), yaw: 90 };
+  const cases: [string, PlacedObject][] = [
+    ["a vertical takeoff", object([at(0, 0, 30)], { start: ground, end: far })],
+    ["an almost vertical takeoff", object([at(0, 1, 30)], { start: ground, end: far })],
+    [
+      "a vertical landing",
+      object([at(0, 100, 30)], { start: { ...at(0, 0, 30), yaw: 90 }, end: { ...at(0, 100), yaw: 90 } }),
+    ],
+    [
+      "an almost vertical landing",
+      object([at(0, 99, 30)], { start: { ...at(0, 0, 30), yaw: 90 }, end: { ...at(0, 100), yaw: 90 } }),
+    ],
+  ];
+  it.each(cases)("never goes back during %s", (_, path) => {
+    const list = places(path, 2000);
+    for (const [i, place] of list.entries()) {
+      for (const value of Object.values(place)) expect(value).not.toBeNaN();
+      // 1e-9 degrees are 0.1 mm.
+      expect(place.lon - (list[i - 1]?.lon ?? place.lon)).toBeGreaterThan(-1e-9);
+      expect(Math.abs(place.lat - origin.lat)).toBeLessThan(1e-7);
+      expect(Math.abs(shortestTurn(90, place.yaw))).toBeLessThan(0.1);
+    }
+  });
+  it.each(cases)("looks to the east during %s", (_, path) => {
+    faceAlong(path);
+    expect(path.start.yaw).toBeCloseTo(90, 1);
+    expect(path.end?.yaw).toBeCloseTo(90, 1);
+  });
+});
+
 describe("a new point", () => {
   it("goes on the path at the time, and in the correct sequence", () => {
     const path = object([at(0, 50)]);
