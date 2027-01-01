@@ -221,6 +221,37 @@ it("keeps the top of a hill and of a ridge, and the bottom of a valley", () => {
   expect(removeErrors(built, size, size, pixelM)[middle]).toBeCloseTo(20, 0);
 });
 
+it("changes a ridge, a hill and a valley only near a building", () => {
+  const [size, pixelM] = [200, 7.5];
+  const terrain = (height: (x: number, y: number) => number): Float32Array =>
+    Float32Array.from({ length: size * size }, (_, i) =>
+      height(((i % size) - 100) * pixelM, (Math.floor(i / size) - 100) * pixelM),
+    );
+  const ridge = (x: number) => 10 + Math.max(0, 90 - Math.abs(x) * 0.4);
+  const forms = [
+    ridge,
+    (x: number) => 110 - ridge(x),
+    (x: number, y: number) => 60 * Math.exp(-(x * x + y * y) / 2 / 80 ** 2),
+  ];
+  for (const form of forms)
+    for (const high of [8, 12])
+      for (const east of [0, 15, 30, 45, 60]) {
+        const bare = terrain(form);
+        const isHouse = (x: number, y: number) => Math.max(Math.abs(x - east), Math.abs(y)) < 11;
+        const fixed = removeErrors(
+          terrain((x, y) => form(x, y) + (isHouse(x, y) ? high : 0)),
+          size,
+          size,
+          pixelM,
+        );
+        const far = fixed.filter((value, i) => {
+          const [x, y] = [((i % size) - 100) * pixelM, (Math.floor(i / size) - 100) * pixelM];
+          return Math.hypot(x - east, y) > 100 && Math.abs(value - (bare[i] as number)) > 1;
+        });
+        expect(far.length).toBe(0);
+      }
+});
+
 it("gives the credit of the supplier of the area", () => {
   expect(terrainCredit(area)).toBe("Terrain: Mapzen, U.S. Geological Survey, NOAA");
   expect(terrainCredit(areaAround("-36.85,174.76", "500"))).toContain("Land Information New Zealand");

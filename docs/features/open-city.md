@@ -98,7 +98,8 @@ In the example area, `surface` gives these heights above sea level:
 - The quality of the map is different for each place. Many towns have outlines without heights.
 - A suspension bridge has its towers and its deck, but no cables. A tower is a solid block, so the road goes into it.
 - Some buildings on the map have only some of their parts, and the map does not tell what is between them. The city can show such a place too low.
-- A narrow natural form that is steeper than 50 %, such as a small rock hill, can become flat.
+- A narrow natural form that is steeper than 50 %, such as a small rock hill, can become flat. Near a building on a ridge or in a valley, the ground can become flat to a distance of approximately 100 m.
+- Where the terrain data has a resolution of 30 m, a building lower than approximately 15 m can stay in the ground. Its top and the streets near it are then too high.
 - A bridge on the map has no height for its deck in most places. The free space below it is then an estimate.
 - A tunnel is not in the city. The ground above it is closed.
 - Two walls at almost the same position can show small dots in a picture from a long distance.

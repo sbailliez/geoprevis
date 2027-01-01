@@ -26,6 +26,7 @@ import {
   innerPoint,
   inPolygon,
   orient,
+  type Point,
   type Polygon,
   type Triangle,
   triangulate,
@@ -79,7 +80,15 @@ export async function makeCity(
   const plane = new Plane(area);
   const data = readMap(map.elements, plane);
   const { meshes, ...counts } = buildCity(data, plane, terrain.elevation);
-  if (!data.buildings.length && !data.roads.length)
+  const isNear = (points: Point[]): boolean =>
+    [0, 1].every((axis) => {
+      const values = points.map((point) => point[axis] as number);
+      return Math.max(...values) > 0 && Math.min(...values) < (axis ? plane.height : plane.width);
+    });
+  if (
+    !data.buildings.some(({ polygons }) => polygons.some(({ outer }) => isNear(outer))) &&
+    !data.roads.some(({ points }) => points.slice(1).some((point, i) => isNear([points[i] as Point, point])))
+  )
     counts.warnings.push(
       "The map has no buildings and no roads in this area. Make sure that the position is correct. If it is, the map server can have no data for it: set a different overpassUrl, and run the command again.",
     );
