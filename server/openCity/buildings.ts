@@ -28,7 +28,11 @@ import {
 const BELOW_M = 1;
 /** With a smaller part of the outline below the building parts, the outline is also necessary. */
 const COVERED = 0.85;
+/** Parts below this part of the known height are a wing or an entrance, also when they cover the outline. */
+const TOO_LOW = 0.5;
 const INDEX_M = 100;
+/** The side of the grid of points that measures the outline. */
+const MAX_SAMPLES = 200;
 /** Parts of one building often have a common wall. This distance between them stops a flicker of their colors. */
 const LAYER_M = 0.012;
 const LAYERS = 16;
@@ -64,46 +68,60 @@ export function drawBuildings(
   limits: ReadonlyMap<number, number> = new Map(),
 ): BuildingCount {
   const count: BuildingCount = { drawn: 0, parts: 0, estimated: 0, skipped: 0 };
-  const read = (shapes: Shape[]): Building[] =>
-    shapes.flatMap(({ id, tags, polygons }) => {
-      const heights = readHeights(tags);
-      const found = polygons.flatMap((polygon) => {
-        const triangles = heights && triangulate(polygon);
-        if (!triangles) return [];
-        const inside = innerPoint(triangles);
-        return [
-          {
-            id,
-            tags,
-            polygon,
-            triangles,
-            inside,
-            heights,
-            layer: 0,
-            colorId: id,
-            ...standing(polygon, triangles, ground),
-          },
-        ];
-      });
-      if (!found.length) count.skipped += 1;
-      const { columns, rows } = ground;
-      return found.filter(
-        ({ inside: [x, y] }) => x >= 0 && y >= 0 && x < columns * CELL_M && y < rows * CELL_M,
-      );
+  /** One building with an unknown problem does not stop the city. */
+  const attempt = <T>(use: () => T): T | undefined => {
+    try {
+      return use();
+    } catch {
+      count.skipped += 1;
+      return undefined;
+    }
+  };
+  const readShape = ({ id, tags, polygons }: Shape): Building[] => {
+    const heights = readHeights(tags);
+    const found = polygons.flatMap((polygon) => {
+      const triangles = heights && triangulate(polygon);
+      if (!triangles) return [];
+      const inside = innerPoint(triangles);
+      return [
+        {
+          id,
+          tags,
+          polygon,
+          triangles,
+          inside,
+          heights,
+          layer: 0,
+          colorId: id,
+          ...standing(polygon, triangles, ground),
+        },
+      ];
     });
+    if (!found.length) count.skipped += 1;
+    const { columns, rows } = ground;
+    return found.filter(
+      ({ inside: [x, y] }) => x >= 0 && y >= 0 && x < columns * CELL_M && y < rows * CELL_M,
+    );
+  };
+  const read = (shapes: Shape[]): Building[] =>
+    shapes.flatMap((shape) => attempt(() => readShape(shape)) ?? []);
   const buildings = read(outlines);
   const pieces = read(parts);
 
   const index = new Map<string, Building[]>();
   for (const building of buildings) {
-    const xs = building.polygon.outer.map(([x]) => Math.floor(x / INDEX_M));
-    const ys = building.polygon.outer.map(([, y]) => Math.floor(y / INDEX_M));
+    // A wrong outline can be much larger than the area.
+    const cell = (value: number, size: number): number =>
+      Math.floor(Math.min(size, Math.max(0, value)) / INDEX_M);
+    const xs = building.polygon.outer.map(([x]) => cell(x, ground.columns * CELL_M));
+    const ys = building.polygon.outer.map(([, y]) => cell(y, ground.rows * CELL_M));
     for (let x = Math.min(...xs); x <= Math.max(...xs); x++)
       for (let y = Math.min(...ys); y <= Math.max(...ys); y++)
         index.set(`${x},${y}`, [...(index.get(`${x},${y}`) ?? []), building]);
   }
   const partsOf = new Map<Building, Building[]>();
-  for (const part of pieces) {
+  const estimated = new Set<Building>();
+  const drawPart = (part: Building): void => {
     const [x, y] = part.inside;
     const near = index.get(`${Math.floor(x / INDEX_M)},${Math.floor(y / INDEX_M)}`) ?? [];
     const owner = near.find((building) => inPolygon(part.inside, building.polygon));
@@ -112,27 +130,40 @@ export function drawBuildings(
       part.layer = 1 + (others.length % LAYERS);
       partsOf.set(owner, [...others, part]);
       [part.base, part.lowest, part.colorId] = [owner.base, owner.lowest, owner.id];
+      part.heights = readHeights(part.tags, owner.heights) ?? part.heights;
     }
     drawBlock(part, meshAt);
     count.parts += 1;
-  }
-  for (const building of buildings) {
-    count.drawn += 1;
+    if (part.heights.estimated) estimated.add(owner ?? part);
+  };
+  for (const part of pieces) attempt(() => drawPart(part));
+  const drawOutline = (building: Building): void => {
     const highest = limits.get(building.id);
     if (highest !== undefined) building.heights.top = Math.min(building.heights.top, highest - building.base);
-    if (building.heights.top <= building.heights.min) continue;
+    if (building.heights.top <= building.heights.min) return;
     const own = partsOf.get(building);
     if (own) {
-      const covered = coveredPart(building, own);
-      if (covered >= COVERED) continue;
-      // The parts show only the top or one side. The outline then shows the lower part of the building.
-      const limit = Math.min(...own.map(({ heights: { min, top } }) => (min > 0 ? min : top)));
-      building.heights.top = Math.min(building.heights.top, limit);
-      if (building.heights.top - building.heights.min < 0.1) continue;
+      const { top, estimated: unknown } = building.heights;
+      const highest = Math.max(...own.map(({ heights }) => heights.top));
+      if (coveredPart(building, own) >= COVERED && (unknown || highest >= top * TOO_LOW)) return;
+      // When the highest part ends at the height of the outline, the parts show the top of the building, and the
+      // outline shows only what is below it. In other cases that height is the main roof: the parts are a low wing,
+      // or a small room on the roof.
+      if (highest >= top * 0.9 && highest <= top + 1) {
+        const limit = Math.min(...own.map(({ heights: { min, top } }) => (min > 0 ? min : top)));
+        building.heights.top = Math.min(top, limit);
+      }
+      if (building.heights.top - building.heights.min < 0.1) return;
     }
-    if (building.heights.estimated) count.estimated += 1;
     drawBlock(building, meshAt);
-  }
+    if (building.heights.estimated) estimated.add(building);
+  };
+  for (const building of buildings)
+    attempt(() => {
+      drawOutline(building);
+      count.drawn += 1;
+    });
+  count.estimated = estimated.size;
   return count;
 }
 
@@ -149,7 +180,8 @@ function coveredPart(building: Building, parts: Building[]): number {
   const xs = building.polygon.outer.map(([x]) => x);
   const ys = building.polygon.outer.map(([, y]) => y);
   const [left, low] = [Math.min(...xs), Math.min(...ys)];
-  const step = Math.max(1, Math.sqrt(polygonArea(building.polygon)) / 12);
+  const long = Math.max(Math.max(...xs) - left, Math.max(...ys) - low);
+  const step = Math.max(1, Math.sqrt(polygonArea(building.polygon)) / 12, long / MAX_SAMPLES);
   let [all, covered] = [0, 0];
   for (let x = left + step / 2; x < Math.max(...xs); x += step)
     for (let y = low + step / 2; y < Math.max(...ys); y += step) {
@@ -161,23 +193,25 @@ function coveredPart(building: Building, parts: Building[]): number {
 }
 
 /** The size and the height of a roof at some steps, from the top of the walls to the highest point. */
-const ROOFS: Record<string, [size: number, height: number][]> = {
-  pyramidal: [
-    [1, 0],
-    [0, 1],
-  ],
-  cone: [
-    [1, 0],
-    [0, 1],
-  ],
-  dome: [
-    [1, 0],
-    [0.92, 0.38],
-    [0.71, 0.71],
-    [0.38, 0.92],
-    [0, 1],
-  ],
-};
+const ROOFS = new Map<string, [size: number, height: number][]>(
+  Object.entries({
+    pyramidal: [
+      [1, 0],
+      [0, 1],
+    ],
+    cone: [
+      [1, 0],
+      [0, 1],
+    ],
+    dome: [
+      [1, 0],
+      [0.92, 0.38],
+      [0.71, 0.71],
+      [0.38, 0.92],
+      [0, 1],
+    ],
+  }),
+);
 const DEFAULT_ROOF_M = 3;
 
 function drawBlock(
@@ -194,7 +228,7 @@ function drawBlock(
   const space = heights.top - heights.min;
   const shape = tags["roof:shape"] ?? "flat";
   const roofM = Math.min(space, readMeters(tags["roof:height"]) ?? DEFAULT_ROOF_M);
-  const steps = holes.length ? undefined : ROOFS[shape];
+  const steps = holes.length ? undefined : ROOFS.get(shape);
   const slope = shape === "skillion" && tags["roof:height"] ? slopeOf(outer, tags, roofM) : undefined;
   const wallTop = (point: Point): number => top - (steps ? roofM : (slope?.(point) ?? 0));
 

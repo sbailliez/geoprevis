@@ -105,6 +105,20 @@ it("reads buildings, holes and roads, and counts the elements that are not corre
   expect(map.skipped).toEqual({ buildings: 3, others: 1 });
 });
 
+it("uses open water with a negative layer, but not water in a tunnel", () => {
+  const water = (id: number, tags: Record<string, string>) =>
+    line(id, { natural: "water", ...tags }, square([0, 0], 20));
+  const elements = [
+    water(1, { layer: "-1" }),
+    water(2, { layer: "-1", tunnel: "culvert" }),
+    water(3, { location: "underground" }),
+    building(4, [0, 0], 20, { layer: "-1" }),
+  ];
+  const map = readMap(elements, plane);
+  expect(map.water.map(({ id }) => id)).toEqual([1]);
+  expect(map.buildings).toEqual([]);
+});
+
 it("puts the water on the right of the coastline", () => {
   const coast = (id: number, nodes: number[], points: Point[]): Line => ({ id, tags: {}, nodes, points });
   // The line goes to the north in the middle, so the land is in the west.
@@ -169,7 +183,7 @@ it("refuses a PNG picture that is not correct", () => {
   expect(() => readPng(png(2, [Array(1e6).fill(0)]), 2)).toThrow();
 });
 
-it("removes holes and buildings from the terrain, but keeps a hill and a cliff", () => {
+it("removes holes and buildings from the terrain, but keeps a cliff and a slope", () => {
   const size = 60;
   const at = (x: number, y: number): number => y * size + x;
   const heights = Float32Array.from({ length: size * size }, (_, i) => (i % size < 40 ? 5 : 30));
@@ -182,6 +196,29 @@ it("removes holes and buildings from the terrain, but keeps a hill and a cliff",
   expect(fixed[at(40, 20)]).toBe(30);
   const slope = Float32Array.from({ length: size * size }, (_, i) => (i % size) * 3);
   expect(removeErrors(slope, size, size, 10)[at(30, 30)]).toBe(90);
+});
+
+it("keeps the top of a hill and of a ridge, and the bottom of a valley", () => {
+  const [size, pixelM] = [80, 7.5];
+  const terrain = (height: (dx: number, dy: number) => number): Float32Array =>
+    Float32Array.from({ length: size * size }, (_, i) =>
+      height(((i % size) - 40) * pixelM, (Math.floor(i / size) - 40) * pixelM),
+    );
+  const middle = 40 * size + 40;
+  // The steepest part of each form is 40 %.
+  const hill = terrain((x, y) => 40 * Math.exp(-(x * x + y * y) / 2 / 60 ** 2));
+  const ridge = terrain((x) => Math.max(0, 90 - Math.abs(x) * 0.4));
+  const valley = ridge.map((value) => 100 - value);
+  for (const form of [hill, ridge, valley]) {
+    const fixed = removeErrors(form, size, size, pixelM);
+    expect(Math.max(...fixed.map((value, i) => Math.abs(value - (form[i] as number))))).toBeLessThan(1);
+  }
+  // A building on the hill still goes away. It is 45 m wide, and its walls are not vertical in the data.
+  const built = terrain((x, y) => {
+    const wall = Math.max(Math.abs(x), Math.abs(y));
+    return (hill[middle] as number) * 0.5 + (wall < 20 ? 35 : wall < 28 ? 20 : 0);
+  });
+  expect(removeErrors(built, size, size, pixelM)[middle]).toBeCloseTo(20, 0);
 });
 
 it("gives the credit of the supplier of the area", () => {

@@ -33,7 +33,10 @@ const AROUND: Rgb = [0.6, 0.66, 0.7];
 const AROUND_M = [0, 1000, 3000, 7000, 15_000, 27_000, 42_000];
 
 export interface WaterBody {
+  /** The shore. */
   polygons: Polygon[];
+  /** The surface. Without it, the polygons give the surface. */
+  triangles?: Triangle[];
   /** Meters above sea level. */
   levelM: number;
 }
@@ -64,9 +67,9 @@ export class Ground {
     this.columns = Math.max(1, Math.ceil(width / CELL_M));
     this.rows = Math.max(1, Math.ceil(height / CELL_M));
     this.water = water;
-    for (const { polygons, levelM } of water)
-      for (const polygon of polygons)
-        for (const triangle of triangulate(polygon) ?? []) this.addWater(triangle, levelM);
+    for (const { polygons, triangles, levelM } of water)
+      for (const triangle of triangles ?? polygons.flatMap((polygon) => triangulate(polygon) ?? []))
+        this.addWater(triangle, levelM);
     for (const [cell, { triangles }] of this.wet) {
       const halves = this.halves(cell).map((half) =>
         triangles.reduce<Ring[]>((parts, t) => parts.flatMap((part) => subtract(part, t)), [half]),

@@ -68,12 +68,12 @@ The answers stay in the folder `.city-cache` of the project. A second city of th
 | Part | How it is made |
 | --- | --- |
 | Position and outline of a building | From the map |
-| Height of a building | From the map. Without a height, each level is 3.2 m. Without levels, a building is 9 m high, and a small one such as a garage is 3.5 m |
+| Height of a building | From the map. Without a height, each level is 3.2 m. Without levels, a building is 9 m high, and a small one such as a garage is 3.5 m. A building part without a height gets the height of its building |
 | Shape of a building | A block, or the separate parts of the map, for example the steps of a tower. Roofs can be flat, a pyramid, a cone, a dome or one slope. Other roofs are flat |
-| Ground | From the terrain data, with one height each 10 m. The command removes errors and buildings from that data |
+| Ground | From the terrain data, with one height each 10 m. The command removes errors and buildings from that data. It finds a building by its steep walls |
 | Water | Flat. The sea and a river with a tide are at 0 m above sea level |
 | Roads and parks | Flat colors on the ground |
-| Bridges | A deck. Its height comes from the map, or it is 6 m for each level. It goes down to the ground with a slope of 4 % |
+| Bridges | A deck. Its height comes from the map, or it is 6 m for each level. It goes down to the ground with a slope of 4 %. It is never below the line between its two ends |
 | Colors | Calm colors that the program selects. A color on the map changes them in part |
 
 The command prints how many buildings have an estimated height, and how many elements of the map were not correct. It does not use those elements.
@@ -91,6 +91,9 @@ In the example area, `surface` gives these heights above sea level:
 - There are no windows, doors, trees, signs or parked cars. The picture is a guide for the composition. The model or your photo must supply the details.
 - The quality of the map is different for each place. Many towns have outlines without heights.
 - A suspension bridge has its towers and its deck, but no cables. A tower is a solid block, so the road goes into it.
+- Some buildings on the map have only some of their parts, and the map does not tell what is between them. The city can show such a place too low.
+- A narrow natural form that is steeper than 50 %, such as a small rock hill, can become flat.
+- A bridge on the map has no height for its deck in most places. The free space below it is then an estimate.
 - A tunnel is not in the city. The ground above it is closed.
 - Two walls at almost the same position can show small dots in a picture from a long distance.
 - Outside the area, there is only a flat plate to the horizon. `surface` gives an error there.

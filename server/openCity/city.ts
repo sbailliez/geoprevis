@@ -17,7 +17,16 @@ import {
 } from "./ground.ts";
 import { Mesh, toGlb } from "./mesh.ts";
 import { loadMap, type MapData, readMap, type Shape } from "./osm.ts";
-import { cutPolygon, edges, innerPoint, inPolygon, orient, type Polygon, triangulate } from "./polygon.ts";
+import {
+  cutPolygon,
+  edges,
+  innerPoint,
+  inPolygon,
+  orient,
+  type Polygon,
+  type Triangle,
+  triangulate,
+} from "./polygon.ts";
 import { bridgeDecks, drawBridges, drawRoads, supportLimits } from "./roads.ts";
 import type { Rgb } from "./tags.ts";
 import { type Elevation, loadTerrain, terrainCredit } from "./terrain.ts";
@@ -185,27 +194,50 @@ export function buildCity(
   const cut = (shapes: Shape[]): Polygon[] =>
     shapes.flatMap(({ polygons }) => polygons.flatMap((polygon) => cutPolygon(polygon, width, height) ?? []));
 
+  let failed = 0;
+  /** The triangles of the complete polygons, because a cut through a hole can make a polygon that is not correct. */
+  const surface = (shapes: Shape[]): Triangle[] =>
+    shapes.flatMap(({ polygons }) =>
+      polygons.flatMap((polygon) => {
+        const part = cutPolygon(polygon, width, height);
+        const triangles = part && (triangulate(polygon) ?? triangulate(part));
+        if (part && !triangles) failed += 1;
+        return triangles ?? [];
+      }),
+    );
+
   const sea = seaOf(map.coast, width, height);
   if (!sea) warnings.push("The coastline of the map has a gap, so the city has no sea");
-  const water: WaterBody[] = [{ polygons: sea ?? [], levelM: 0 }];
+  const water: WaterBody[] = [
+    { polygons: sea ?? [], triangles: surface([{ id: 0, tags: {}, polygons: sea ?? [] }]), levelM: 0 },
+  ];
   for (const shape of map.water) {
     const polygons = cut([shape]);
-    if (polygons.length) water.push({ polygons, levelM: levelOf(shape, polygons, sea ?? [], heightAt) });
+    if (polygons.length)
+      water.push({
+        polygons,
+        triangles: surface([shape]),
+        levelM: levelOf(shape, polygons, sea ?? [], heightAt),
+      });
   }
   const ground = new Ground(width, height, water, heightAt);
   ground.draw(meshAt);
   const around = new Mesh();
   ground.drawSurroundings(around);
-  const parks = cut(map.parks).flatMap((polygon) => triangulate(polygon) ?? []);
-  ground.cover(parks, PARK_ABOVE_M, PARK, meshAt);
+  ground.cover(surface(map.parks), PARK_ABOVE_M, PARK, meshAt);
   drawRoads(map.roads, ground, ROAD_ABOVE_M, meshAt);
-  for (const polygon of cut(map.piers)) drawPier(polygon, ground, meshAt);
+  for (const polygon of cut(map.piers)) if (!drawPier(polygon, ground, meshAt)) failed += 1;
   const inArea = map.bridges.flatMap((shape) => {
     const polygons = cut([shape]);
     return polygons.length ? [{ ...shape, polygons }] : [];
   });
   const decks = bridgeDecks(map.roads, map.bridges, ground);
   const bridges = drawBridges(decks, inArea, ground, meshAt);
+  failed += bridges.failed;
+  if (failed)
+    warnings.push(
+      `Water, parks, piers or bridges that are not correct on the map and are not in the city: ${failed}`,
+    );
   const buildings = drawBuildings(
     map.buildings,
     map.parts,
@@ -215,7 +247,8 @@ export function buildCity(
   );
   buildings.skipped += map.skipped.buildings;
   meshes.set("around", around);
-  return { meshes, buildings, bridges, skippedOthers: map.skipped.others, warnings };
+  const skippedOthers = map.skipped.others + failed;
+  return { meshes, buildings, bridges: bridges.drawn, skippedOthers, warnings };
 }
 
 /** The sea and a river with a tide are at 0 m. Other water is almost as low as the lowest part of its shore. */
@@ -231,13 +264,13 @@ function levelOf(
   return (heights[Math.floor(heights.length / 5)] ?? 0) - 0.3;
 }
 
-/** A pier on the land is a part of the ground. */
-function drawPier(pier: Polygon, ground: Ground, meshAt: MeshAt): void {
+/** A pier on the land is a part of the ground. It gives false for a polygon that is not correct. */
+function drawPier(pier: Polygon, ground: Ground, meshAt: MeshAt): boolean {
   const polygon = orient(pier);
   const triangles = triangulate(polygon);
-  if (!triangles) return;
+  if (!triangles) return false;
   const [x, y] = innerPoint(triangles);
-  if (!ground.isWet(x, y)) return;
+  if (!ground.isWet(x, y)) return true;
   const mesh = meshAt(x, y);
   const low = ground.lowestAt(x, y);
   const top = low + PIER_M;
@@ -256,6 +289,7 @@ function drawPier(pier: Polygon, ground: Ground, meshAt: MeshAt): void {
       ],
       PIER,
     );
+  return true;
 }
 
 async function writeTiles(

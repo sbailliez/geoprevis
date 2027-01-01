@@ -3,10 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import { areaAround, Plane } from "../../server/openCity/area.ts";
+import { drawBuildings } from "../../server/openCity/buildings.ts";
 import { buildCity, checkInCity, makeCity } from "../../server/openCity/city.ts";
+import { Ground } from "../../server/openCity/ground.ts";
+import { Mesh } from "../../server/openCity/mesh.ts";
 import { OVERPASS_URL, readMap } from "../../server/openCity/osm.ts";
+import { bridgeDecks } from "../../server/openCity/roads.ts";
 import { dot, seaLevelM, toEarthCentered, type Vec3 } from "../../src/core/geo.ts";
-import { building, CENTER, fakeNet, GROUND_M, line, square } from "../fixtures/openMap.ts";
+import { building, CENTER, fakeNet, GROUND_M, line, place, square } from "../fixtures/openMap.ts";
 
 const area = areaAround(`${CENTER.lat},${CENTER.lon}`, "300");
 const plane = new Plane(area);
@@ -211,6 +215,182 @@ it("puts a bridge above the water and its ends on the ground", () => {
   expect(middle.top).toBeLessThan(22);
   expect(middle.city.bridges).toBe(1);
   expect(heightsNear(elements, [-280, 0], 8).top).toBeLessThan(GROUND_M + 1);
+});
+
+/** A street with a bridge in the middle. It gives the height of the deck at each point. */
+function deckOf(half: number, elevation: (east: number) => number, more: unknown[] = []): number[] {
+  const street = { highway: "primary" };
+  const elements = [
+    line(
+      3,
+      street,
+      [
+        [-290, 0],
+        [-half, 0],
+      ],
+      [1, 2],
+    ),
+    line(
+      4,
+      { ...street, bridge: "yes" },
+      [
+        [-half, 0],
+        [half, 0],
+      ],
+      [2, 3],
+    ),
+    line(
+      5,
+      street,
+      [
+        [half, 0],
+        [290, 0],
+      ],
+      [3, 4],
+    ),
+    ...more,
+  ];
+  const map = readMap(elements, plane);
+  const water = map.water.map(({ polygons }) => ({ polygons, levelM: 0 }));
+  const ground = new Ground(plane.width, plane.height, water, (x) => elevation(x - centerX));
+  return [...bridgeDecks(map.roads, map.bridges, ground).values()].flat().map(({ height }) => height);
+}
+
+it("keeps the ends of a bridge on its streets", () => {
+  const ravine = (east: number) => 60 - 30 * Math.max(0, Math.min(1, (50 - Math.abs(east)) / 20));
+  for (const height of deckOf(50, ravine)) expect(height).toBeGreaterThan(59);
+  const steep = deckOf(30, (east) => 50 + east / 10);
+  expect(steep[0]).toBeCloseTo(47, 0);
+  expect(steep.at(-1)).toBeCloseTo(53, 0);
+  const river = line(2, { natural: "water", tidal: "yes" }, [
+    [-25, -280],
+    [25, -280],
+    [25, 280],
+    [-25, 280],
+    [-25, -280],
+  ]);
+  for (const height of deckOf(30, () => 12, [river])) expect(height).toBeGreaterThan(11.9);
+});
+
+it("does not make millions of points for a wrong bridge", () => {
+  const far = line(4, { highway: "primary", bridge: "yes" }, [
+    [-100, 0],
+    [5_000_000, 0],
+  ]);
+  const map = readMap([far], plane);
+  const ground = new Ground(plane.width, plane.height, [], () => 5);
+  expect([...bridgeDecks(map.roads, [], ground).values()].flat().length).toBeLessThan(150);
+});
+
+const tower = (height: string) => building(1, [0, 0], 40, { height });
+const piece = (id: number, center: [number, number], size: number, tags: Record<string, string>) =>
+  building(id, center, size, { building: "no", "building:part": "yes", ...tags });
+
+it.each([
+  ["a low wing", [piece(2, [0, -12], 16, { height: "16" })], 100],
+  ["an entrance", [piece(2, [0, -17], 5, { min_height: "3", height: "4" })], 100],
+  ["a low part on the complete outline", [piece(2, [0, 0], 40, { height: "8" })], 100],
+  [
+    "a room on the roof and a low wing",
+    [piece(2, [0, 0], 8, { min_height: "100", height: "104" }), piece(3, [0, -17], 5, { height: "4" })],
+    100,
+  ],
+  ["a narrow top", [piece(2, [0, 0], 10, { min_height: "30", height: "100" })], 30],
+])("gives the correct height to the outline of a tower with %s", (_, parts, height) => {
+  // No part is near this corner.
+  const { top } = heightsNear([tower("100"), ...parts], [20, 20], 3);
+  expect(top).toBeCloseTo(GROUND_M + height, 0);
+});
+
+it("gives a part without a height the height of its building", () => {
+  const known = heightsNear([tower("100"), piece(2, [0, 0], 40, {})], [0, 0], 30);
+  expect(known.top).toBeCloseTo(GROUND_M + 100, 0);
+  expect(known.city.buildings.estimated).toBe(0);
+  const unknown = heightsNear([building(1, [0, 0], 40, {}), piece(2, [0, 0], 40, {})], [0, 0], 30);
+  expect(unknown.city.buildings.estimated).toBe(1);
+});
+
+it("draws a river with an island at the edge of the area", () => {
+  const ring = (points: [number, number][]) => [...points, points[0] as [number, number]].map(place);
+  const island: [number, number][] = [
+    [59.4, -286.7],
+    [47.7, -263.8],
+    [36.6, -240.8],
+    [10.1, -242.7],
+    [-11.4, -236.9],
+    [-25.2, -255.1],
+    [-43, -266],
+    [-43.3, -286.7],
+    [-47.3, -309.5],
+    [-32.9, -328],
+    [-12.5, -341.7],
+    [10.6, -333.3],
+    [34.4, -329.9],
+    [36.3, -304.2],
+  ];
+  const river = {
+    type: "relation",
+    id: 1,
+    tags: { type: "multipolygon", natural: "water", tidal: "yes" },
+    members: [
+      {
+        type: "way",
+        role: "outer",
+        geometry: ring([
+          [-200, -800],
+          [200, -800],
+          [200, 800],
+          [-200, 800],
+        ]),
+      },
+      { type: "way", role: "inner", geometry: ring(island) },
+    ],
+  };
+  const found = heightsNear([river], [-150, 0], 20);
+  expect(found.top).toBe(0);
+  expect(found.city.warnings).toEqual([]);
+  expect(heightsNear([river], [0, -270], 8).top).toBeGreaterThan(5);
+  const bow = line(2, { leisure: "park" }, [
+    [-50, 0],
+    [-30, 20],
+    [-30, 0],
+    [-50, 24],
+    [-50, 0],
+  ]);
+  const bad = heightsNear([bow], [0, 0], 1).city;
+  expect(bad.warnings).toEqual([expect.stringContaining("not correct on the map")]);
+  expect(bad.skippedOthers).toBe(1);
+});
+
+it("does not trust the words and the sizes of the map", () => {
+  const words = building(1, [0, 0], 20, { height: "20", "roof:shape": "constructor" });
+  const road = line(2, { highway: "toString" }, [
+    [-100, 60],
+    [100, 60],
+  ]);
+  const { city } = heightsNear([words, road], [0, 0], 30);
+  expect(city.buildings).toMatchObject({ drawn: 1, skipped: 0 });
+  for (const { positions } of city.meshes.values()) expect(positions.every(Number.isFinite)).toBe(true);
+  // This outline is 10,000 km long.
+  const long = line(3, { building: "yes", height: "20" }, [
+    [-5_000_000, 0],
+    [5_000_000, 0],
+    [0, 10],
+    [-5_000_000, 0],
+  ]);
+  const start = performance.now();
+  heightsNear([long, piece(4, [0, 2], 1, { height: "5" })], [0, 0], 30);
+  expect(performance.now() - start).toBeLessThan(5000);
+});
+
+it("counts a building that gives an error and draws the others", () => {
+  const map = readMap([building(1, [-50, 0], 20, {}), building(2, [50, 0], 20, {})], plane);
+  const ground = new Ground(plane.width, plane.height, [], () => 5);
+  const count = drawBuildings(map.buildings, [], ground, (x) => {
+    if (x < centerX) throw new Error("An unknown problem");
+    return new Mesh();
+  });
+  expect(count).toMatchObject({ drawn: 1, skipped: 1 });
 });
 
 it("waits and tries again when the server is busy", async () => {

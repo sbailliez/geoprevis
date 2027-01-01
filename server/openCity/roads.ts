@@ -13,7 +13,9 @@ import {
 } from "./polygon.ts";
 import { type Rgb, readMeters, type Tags } from "./tags.ts";
 
-const WIDTHS_M: Record<string, number> = { motorway: 14, trunk: 12, primary: 12, secondary: 11, tertiary: 9 };
+const WIDTHS_M = new Map(
+  Object.entries({ motorway: 14, trunk: 12, primary: 12, secondary: 11, tertiary: 9 }),
+);
 const DEFAULT_WIDTH_M = 8;
 const LANE_M = 3.4;
 const ROAD: Rgb = [0.36, 0.37, 0.39];
@@ -26,6 +28,8 @@ const LOW_DECK_M = 1;
 const DECK_THICK_M = 1.5;
 const STEP_M = 20;
 const ROAD_ON_DECK_M = 0.3;
+/** A bridge gets no more points at this distance from the area. */
+const OUTSIDE_M = 1000;
 
 const isSet = (value: string | undefined): boolean => value !== undefined && value !== "no";
 const isBridge = ({ tags }: Line): boolean => isSet(tags.bridge);
@@ -39,7 +43,7 @@ function widthOf(tags: Tags): number {
   const width = readMeters(tags.width) ?? (lanes ? lanes * LANE_M : undefined);
   return Math.min(
     40,
-    Math.max(3, width ?? WIDTHS_M[(tags.highway ?? "").replace("_link", "")] ?? DEFAULT_WIDTH_M),
+    Math.max(3, width ?? WIDTHS_M.get((tags.highway ?? "").replace("_link", "")) ?? DEFAULT_WIDTH_M),
   );
 }
 
@@ -86,8 +90,8 @@ export interface DeckPoint {
 
 /**
  * The height of each bridge road. The map has no height for a deck, so this is an estimate: a main road
- * leaves the ground with a constant slope, until it is at the height of the bridge or of its level. A ramp then
- * goes from the ground to the main road.
+ * leaves the ground with a constant slope, until it is at the height of the bridge or of its level. It is never
+ * below the line between its two ends on the ground. A ramp then goes from the ground to the main road.
  */
 export function bridgeDecks(roads: Line[], bridges: Shape[], ground: Ground): Map<Line, DeckPoint[]> {
   const streets = roads.filter((road) => !isBridge(road));
@@ -132,7 +136,8 @@ export function bridgeDecks(roads: Line[], bridges: Shape[], ground: Ground): Ma
     road.points.forEach((point, i) => {
       const before = road.points[i - 1];
       const steps = before ? Math.max(1, Math.ceil(distance(before, point) / STEP_M)) : 1;
-      for (let k = 1; k < steps; k++) {
+      const [first, last] = before ? partNear(before, point, ground) : [0, 0];
+      for (let k = Math.max(1, Math.ceil(first * steps)); k < steps && k <= last * steps; k++) {
         const [a, t] = [before as Point, k / steps];
         const between: Point = [a[0] + (point[0] - a[0]) * t, a[1] + (point[1] - a[1]) * t];
         indices.push(addPoint(between));
@@ -151,13 +156,14 @@ export function bridgeDecks(roads: Line[], bridges: Shape[], ground: Ground): Ma
   }
   const isMain = (index: number): boolean => Boolean(mainEdges[index]?.length);
   const ends: number[] = [];
-  raise(limits, [...high], mainEdges);
+  const mainEnds: number[] = [];
   for (const [node, index] of indexOf) {
     if (!(isMain(index) ? mainOnGround : onGround).has(node)) continue;
     limits[index] = ground.standAt(...(places[index] as Point));
-    if (!isMain(index)) ends.push(index);
+    (isMain(index) ? mainEnds : ends).push(index);
+    high.delete(index);
   }
-  lower(limits, mainEdges);
+  settle(limits, mainEnds, [...high], mainEdges);
   const toGround = nearest(ends, limits, rampEdges);
   const toMain = nearest([...places.keys()].filter(isMain), limits, rampEdges);
   for (const [index, main] of toMain) {
@@ -166,8 +172,10 @@ export function bridgeDecks(roads: Line[], bridges: Shape[], ground: Ground): Ma
     const part = street ? street.meters / (street.meters + main.meters || 1) : 1;
     limits[index] = (street?.height ?? 0) * (1 - part) + main.height * part;
   }
-  lower(
+  settle(
     limits,
+    ends,
+    [],
     rampEdges.map((list, index) => (toMain.has(index) ? [] : list)),
   );
   return new Map(
@@ -204,14 +212,80 @@ function nearest(
   return found;
 }
 
-/** Raises the roads near a high bridge, so that they go down from it with the slope. */
-function raise(heights: number[], high: number[], graph: Edges): void {
+/** The part of a line near the area, from 0 to 1. A wrong line on the map can go around the earth. */
+function partNear(a: Point, b: Point, ground: Ground): [first: number, last: number] {
+  let [first, last] = [0, 1];
+  for (const [from, to, size] of [
+    [a[0], b[0], ground.columns * CELL_M],
+    [a[1], b[1], ground.rows * CELL_M],
+  ] as const) {
+    const [low, high] = [-OUTSIDE_M, size + OUTSIDE_M];
+    if (from === to) {
+      if (from < low || from > high) return [0, 0];
+      continue;
+    }
+    const [s, e] = [(low - from) / (to - from), (high - from) / (to - from)];
+    first = Math.max(first, Math.min(s, e));
+    last = Math.min(last, Math.max(s, e));
+  }
+  return [first, last];
+}
+
+/**
+ * Gives each point of the bridges its height. The `ends` are on the ground and do not change. The other points go
+ * up and down with the slope, but the deck is never below the line between two ends. Thus a valley or a river
+ * below the bridge does not pull it down.
+ */
+function settle(heights: number[], ends: number[], high: number[], graph: Edges): void {
+  raise(heights, [...high, ...ends], new Set(ends), graph);
+  const line = linesBetween(ends, heights, graph);
+  const keep = (): void => {
+    for (const [index, height] of line) heights[index] = Math.max(heights[index] as number, height);
+  };
+  keep();
+  lower(heights, new Set(ends), graph);
+  keep();
+}
+
+/** The height of the line between the two nearest ends, for each point with a road to two of them. */
+function linesBetween(ends: number[], heights: number[], graph: Edges): Map<number, number> {
+  const isEnd = new Set(ends);
+  // For each point, the nearest ends and the length of the road to them.
+  const found = new Map<number, Map<number, number>>();
+  const queue = ends.map((end) => ({ index: end, end, meters: 0 }));
+  for (let i = 0; i < queue.length; i++) {
+    const { index, end, meters } = queue[i] as (typeof queue)[number];
+    if (isEnd.has(index) && index !== end) continue;
+    for (const [next, long] of graph[index] ?? []) {
+      const known = found.get(next) ?? new Map<number, number>();
+      found.set(next, known);
+      const total = meters + long;
+      const isNearer = total < (known.get(end) ?? Infinity) - 1e-6;
+      const others = [...known].filter(([other]) => other !== end).sort(([, a], [, b]) => a - b);
+      if (!isNearer || total >= (others[1]?.[1] ?? Infinity)) continue;
+      known.set(end, total);
+      if (others[1]) known.delete(others[1][0]);
+      queue.push({ index: next, end, meters: total });
+    }
+  }
+  const lines = new Map<number, number>();
+  for (const [index, known] of found) {
+    const [a, b] = [...known];
+    if (isEnd.has(index) || !a || !b) continue;
+    const [from, to] = [heights[a[0]] as number, heights[b[0]] as number];
+    lines.set(index, (from * b[1] + to * a[1]) / (a[1] + b[1]));
+  }
+  return lines;
+}
+
+/** Raises the roads near a high point, so that they go down from it with the slope. */
+function raise(heights: number[], high: number[], fixed: ReadonlySet<number>, graph: Edges): void {
   const queue = [...high];
   for (let i = 0; i < queue.length; i++) {
     const index = queue[i] as number;
     for (const [next, long] of graph[index] ?? []) {
       const limit = (heights[index] as number) - long * SLOPE;
-      if ((heights[next] as number) >= limit - 1e-6) continue;
+      if (fixed.has(next) || (heights[next] as number) >= limit - 1e-6) continue;
       heights[next] = limit;
       queue.push(next);
     }
@@ -219,13 +293,13 @@ function raise(heights: number[], high: number[], graph: Edges): void {
 }
 
 /** Lowers each point until no road is steeper than the slope. The lowest points do not change. */
-function lower(heights: number[], graph: Edges): void {
+function lower(heights: number[], fixed: ReadonlySet<number>, graph: Edges): void {
   const queue = [...heights.keys()].sort((a, b) => (heights[a] as number) - (heights[b] as number));
   for (let i = 0; i < queue.length; i++) {
     const index = queue[i] as number;
     for (const [next, long] of graph[index] ?? []) {
       const limit = (heights[index] as number) + long * SLOPE;
-      if ((heights[next] as number) > limit + 1e-6) {
+      if (!fixed.has(next) && (heights[next] as number) > limit + 1e-6) {
         heights[next] = limit;
         queue.push(next);
       }
@@ -239,7 +313,7 @@ export function drawBridges(
   bridges: Shape[],
   ground: Ground,
   meshAt: MeshAt,
-): number {
+): { drawn: number; failed: number } {
   const inArea = ([x, y]: Point): boolean =>
     x > 0 && y > 0 && x < ground.columns * CELL_M && y < ground.rows * CELL_M;
   for (const [{ tags }, points] of decks) {
@@ -256,7 +330,7 @@ export function drawBridges(
       drawStrip(strip(from.at, to.at, half), height, onDeck, meshAt);
     });
   }
-  let drawn = 0;
+  let [drawn, failed] = [0, 0];
   for (const { tags, polygons } of bridges) {
     const same = [...decks].filter(([road]) => levelOf(road.tags) === levelOf(tags));
     for (const { outer, holes } of polygons) {
@@ -276,7 +350,10 @@ export function drawBridges(
           : footbridge(point);
       const footbridge = footbridgeHeight(polygon.outer, level, ground);
       const triangles = triangulate(polygon);
-      if (!triangles) continue;
+      if (!triangles) {
+        failed += 1;
+        continue;
+      }
       const heights = new Map(
         [polygon.outer, ...polygon.holes].flat().map((point) => [point, height(point)]),
       );
@@ -306,7 +383,7 @@ export function drawBridges(
       drawn += 1;
     }
   }
-  return drawn;
+  return { drawn, failed };
 }
 
 /** A bridge without a known road goes from the ground at one end to the ground at the other end. */

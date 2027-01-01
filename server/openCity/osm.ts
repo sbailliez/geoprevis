@@ -181,7 +181,8 @@ function addElement(element: Element, plane: Plane, data: MapData): void {
     }
     return;
   }
-  if (tags.location === "underground" || Number(tags.layer) < 0) return;
+  // A river below a bridge frequently has a negative layer. It is open water.
+  if (tags.location === "underground" || isSet(tags.tunnel) || (isBuilding && Number(tags.layer) < 0)) return;
   const target = isSet(tags["building:part"])
     ? data.parts
     : isBuilding

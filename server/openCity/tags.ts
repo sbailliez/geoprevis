@@ -45,8 +45,11 @@ export interface Heights {
   estimated: boolean;
 }
 
-/** Gives nothing when the top is not above the lowest point. */
-export function readHeights(tags: Tags): Heights | undefined {
+/**
+ * Gives nothing when the top is not above the lowest point. `outline` is the top of the building that a part
+ * belongs to. A part without a height gets it.
+ */
+export function readHeights(tags: Tags, outline?: Heights): Heights | undefined {
   const levels = readLevels(tags["building:levels"]);
   const kind = tags.building ?? tags["building:part"] ?? "yes";
   const measured = readMeters(tags.height) ?? readMeters(tags["building:height"]);
@@ -54,11 +57,19 @@ export function readHeights(tags: Tags): Heights | undefined {
   const fromLevels = levels ? levels * LEVEL_M : undefined;
   const minLevel = readLevels(tags["building:min_level"]);
   const minHeight = readMeters(tags.min_height) ?? (minLevel === undefined ? undefined : minLevel * LEVEL_M);
+  const fromOutline = outline && outline.top > (minHeight ?? 0) + 0.1 ? outline : undefined;
   const top =
-    known ?? fromLevels ?? (minHeight ?? 0) + (SMALL.has(kind) ? DEFAULT_SMALL_M : DEFAULT_HEIGHT_M);
+    known ??
+    fromLevels ??
+    fromOutline?.top ??
+    (minHeight ?? 0) + (SMALL.has(kind) ? DEFAULT_SMALL_M : DEFAULT_HEIGHT_M);
   const min = minHeight ?? (kind === "roof" ? Math.max(0, top - 0.5) : 0);
   return top - min > 0.1
-    ? { min, top, estimated: known === undefined && fromLevels === undefined }
+    ? {
+        min,
+        top,
+        estimated: known === undefined && fromLevels === undefined && (fromOutline?.estimated ?? true),
+      }
     : undefined;
 }
 

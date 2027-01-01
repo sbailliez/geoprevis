@@ -14,6 +14,12 @@ const BUILDING_M = 65;
 const GAP_M = 35;
 /** A smaller difference is a real form of the ground. */
 const STEP_M = 5;
+/** A wall is steeper than this, and a hill is not. It is the height divided by the length. */
+const STEEP = 0.5;
+/** A wall in the data is not vertical: its height changes across some pixels. */
+const WALL_PIXELS = 3;
+/** A wall is this much higher than a slope of `STEEP`. */
+const WALL_M = 1;
 
 /** Gives the height of the ground above sea level. */
 export type Elevation = (lat: number, lon: number) => number;
@@ -93,8 +99,9 @@ function copyHeights(
 }
 
 /**
- * Removes the narrow holes and the buildings. A hole has higher ground on two sides, and a building has lower ground
- * on two sides. A slope or a cliff stays, because it has low ground on one side only.
+ * Removes the narrow holes and the buildings. A building is narrow and has lower ground on two sides, and it has
+ * steep walls. A hill, a ridge or a valley can be narrow, but its slopes are not so steep. A cliff is steep, but it
+ * has low ground on one side only. So these forms stay. A hole is the same as a building, but upside down.
  */
 export function removeErrors(
   heights: Float32Array,
@@ -103,14 +110,56 @@ export function removeErrors(
   pixelM: number,
 ): Float32Array {
   const radius = (meters: number): number => Math.max(1, Math.ceil(meters / pixelM / 2));
-  const replaced = (from: Float32Array, to: Float32Array): Float32Array =>
-    from.map((value, i) => (Math.abs(value - (to[i] as number)) > STEP_M ? (to[i] as number) : value));
   const window = (source: Float32Array, r: number, pick: (a: number, b: number) => number): Float32Array =>
     slide(slide(source, width, height, r, 1, pick), width, height, r, width, pick);
-  const gap = radius(GAP_M);
-  const filled = replaced(heights, window(window(heights, gap, Math.max), gap, Math.min));
-  const wide = radius(BUILDING_M);
-  return replaced(filled, window(window(filled, wide, Math.min), wide, Math.max));
+  const removeBlocks = (source: Float32Array, meters: number): Float32Array => {
+    const r = radius(meters);
+    const flat = window(window(source, r, Math.min), r, Math.max);
+    const blocks = blocksOf(source, flat, width, height, pixelM);
+    return source.map((value, i) => (blocks[i] ? (flat[i] as number) : value));
+  };
+  const upsideDown = (source: Float32Array): Float32Array => source.map((value) => -value);
+  return removeBlocks(upsideDown(removeBlocks(upsideDown(heights), GAP_M)), BUILDING_M);
+}
+
+/** Marks the pixels of each narrow form with steep walls. `flat` is the ground without narrow forms. */
+function blocksOf(
+  heights: Float32Array,
+  flat: Float32Array,
+  width: number,
+  height: number,
+  pixelM: number,
+): Uint8Array {
+  const at = (i: number): number => heights[i] as number;
+  const isNarrow = (i: number): boolean => at(i) - (flat[i] as number) > STEP_M;
+  const near: [dx: number, dy: number, rise: number][] = [];
+  for (let dy = -WALL_PIXELS; dy <= WALL_PIXELS; dy++)
+    for (let dx = -WALL_PIXELS; dx <= WALL_PIXELS; dx++)
+      if (dx || dy) near.push([dx, dy, Math.hypot(dx, dy) * pixelM * STEEP + WALL_M]);
+  const neighbors = (i: number, use: (k: number, rise: number) => boolean): boolean => {
+    const [x, y] = [i % width, Math.floor(i / width)];
+    return near.some(
+      ([dx, dy, rise]) =>
+        x + dx >= 0 && x + dx < width && y + dy >= 0 && y + dy < height && use(i + dy * width + dx, rise),
+    );
+  };
+  const marked = new Uint8Array(heights.length);
+  const queue: number[] = [];
+  const mark = (i: number): void => {
+    marked[i] = 1;
+    queue.push(i);
+  };
+  for (let i = 0; i < heights.length; i++)
+    if (isNarrow(i) && neighbors(i, (k, rise) => at(i) - at(k) > rise)) mark(i);
+  // The center of a wide roof is far from the walls. It is as high as the edge of the roof, or higher.
+  for (let n = 0; n < queue.length; n++) {
+    const i = queue[n] as number;
+    neighbors(i, (k) => {
+      if (!marked[k] && isNarrow(k) && at(k) >= at(i) - WALL_M) mark(k);
+      return false;
+    });
+  }
+  return marked;
 }
 
 /** The lowest or the highest value near each pixel, in one direction: `step` is 1 for a row. */
