@@ -17,11 +17,13 @@ npm run geoprevis -- render ~/Documents/geoprevis/my-film --open-city
 
 The first command prints its area, its result and the next commands. The city goes in the folder `city` of the project. If you run the command again, the new city replaces the old one. The old city stays if the command fails. The command does not change a folder `city` with files that it did not make.
 
-`open`, `render`, `surface`, `shot` and `object` accept `--open-city`. They then send no request to Google.
+`open`, `render`, `surface`, `shot` and `object` accept `--open-city`. They then send no request to Google. The export with the open city also measures [the visible part of each object](export.md#the-visible-part-of-an-object).
+
+The [sample project](city-tiles.md#the-fictional-city-of-the-sample) has its fictional city in the same folder. The command `city` does not replace it. Use a different project for an open city.
 
 ### Area
 
-Without an option, the city contains the cameras, the objects and what the cameras see to a distance of 2.5 km. To select the area, use its center and its radius:
+Without an option, the city contains the cameras, the objects with the points of their paths, and what the cameras see in the frame format of the project, to a distance of 2.5 km. To select the area, use its center and its radius:
 
 ```sh
 npm run geoprevis -- city ~/Documents/geoprevis/my-film --at 40.7061,-73.9969 --radius 1500

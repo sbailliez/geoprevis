@@ -3,6 +3,7 @@ import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/
 import { dirname, join } from "node:path";
 import { subtract, type Vec3 } from "../../src/core/geo.ts";
 import type { Project, Shot } from "../../src/core/model.ts";
+import { sampleCity } from "../sampleProject.ts";
 import { type Area, describeArea, MAX_SIDE_M, type Place, Plane, positionsOf } from "./area.ts";
 import { type BuildingCount, drawBuildings } from "./buildings.ts";
 import { seaOf } from "./coast.ts";
@@ -35,7 +36,7 @@ import { type Elevation, loadTerrain, terrainCredit } from "./terrain.ts";
 
 export const CITY_DIR = "city";
 const CACHE_DIR = ".city-cache";
-const MARKER = "city.json";
+export const CITY_MARKER = "city.json";
 const MADE_BY = "geoprevis city";
 export const MAP_CREDIT = "© OpenStreetMap contributors";
 
@@ -103,7 +104,7 @@ export async function makeCity(
     };
     const { folder: _, ...facts } = report;
     const marker = { madeBy: MADE_BY, madeAt: new Date().toISOString(), ...facts };
-    await writeFile(join(temporary, MARKER), `${JSON.stringify(marker, null, 2)}\n`);
+    await writeFile(join(temporary, CITY_MARKER), `${JSON.stringify(marker, null, 2)}\n`);
     await putInPlace(temporary, folder, replace);
     return report;
   } finally {
@@ -120,13 +121,19 @@ async function isOldCity(folder: string): Promise<boolean> {
     throw error;
   }
   const names = await readdir(folder);
+  if (sampleCity(dirname(folder)))
+    throw new Error(
+      `${folder} is the fictional city of the sample. I did not change it. Use a different project, or remove this folder and run the command again.`,
+    );
   if (!names.length) return true;
   const known = names.every((name) =>
     /^(tile-(\d+-\d+|around)\.glb|tileset\.json|city\.json|\.DS_Store)$/.test(name),
   );
-  if (!known || !names.includes(MARKER)) throw notOurs(folder);
+  if (!known || !names.includes(CITY_MARKER)) throw notOurs(folder);
   try {
-    const marker = JSON.parse(await readFile(join(folder, MARKER), "utf8")) as { madeBy?: unknown } | null;
+    const marker = JSON.parse(await readFile(join(folder, CITY_MARKER), "utf8")) as {
+      madeBy?: unknown;
+    } | null;
     if (marker?.madeBy === MADE_BY) return true;
   } catch {
     // The error below tells the person what to do.
@@ -138,7 +145,7 @@ async function isOldCity(folder: string): Promise<boolean> {
 async function areaOf(dir: string): Promise<Area | undefined> {
   let marker: (Partial<CityReport> & { madeBy?: unknown }) | null;
   try {
-    marker = JSON.parse(await readFile(join(dir, MARKER), "utf8"));
+    marker = JSON.parse(await readFile(join(dir, CITY_MARKER), "utf8"));
   } catch {
     return undefined;
   }

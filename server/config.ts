@@ -12,6 +12,10 @@ const Config = z.strictObject({
   exportCityImage: z.boolean().optional(),
   /** Overpass server for the map data of the open city. */
   overpassUrl: z.url({ protocol: /^https?$/ }).optional(),
+  /** Photon server of the place search. `false` switches the search off. */
+  searchUrl: z
+    .union([z.literal(false), z.url({ protocol: /^https?$/ })], "Write a web address or false")
+    .optional(),
 });
 export type Config = z.infer<typeof Config>;
 

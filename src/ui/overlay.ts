@@ -1,5 +1,6 @@
 import { cameraAt, projectObject, sameView } from "../core/camera.ts";
 import { allDefinitions, definitionFor } from "../core/catalog.ts";
+import { frameOf } from "../core/frame.ts";
 import { aboveSeaLevelM, distanceM, type GeoPoint } from "../core/geo.ts";
 import { describeMotion, describeSupport, placementAt } from "../core/motion.ts";
 import { metersPerSecondToMph, metersToFeet } from "../core/units.ts";
@@ -35,13 +36,13 @@ export function readout(state: AppState, surfaceHeight: Scene["surfaceHeight"]):
     const { definition } = definitionFor(object, definitions);
     const place = placementAt(object, t, shot.clipSeconds, definition.terminalMps);
     const notes = describeMotion(object, definition, shot.clipSeconds);
-    // The surface search draws the scene one more time, so it does not run during playback.
-    if (definition.placement === "ground" && object.motion === "steady" && !state.playing) {
+    // The surface search draws the scene one more time, so it does not run during playback or a drag.
+    if (definition.placement === "ground" && object.motion === "steady" && !state.playing && !state.holding) {
       const surface = object.id === state.objectId ? surfaceHeight(place) : undefined;
       if (surface !== undefined) notes.push(describeSupport(place.heightM, surface));
     }
     for (const { text, warning } of notes) lines.push(`${warning ? "⚠ " : ""}${object.label}: ${text}`);
-    const p = projectObject(view, place, object.sizeM);
+    const p = projectObject(view, place, object.sizeM, frameOf(state.project));
     lines.push(
       p
         ? `${object.label}: x ${p.xPercent.toFixed(0)} % · y ${p.yPercent.toFixed(0)} % · ${p.widthPercent.toFixed(1)} % × ${p.heightPercent.toFixed(1)} % · ${p.distanceM.toFixed(0)} m`
@@ -67,7 +68,7 @@ export function buildOverlay(stage: HTMLElement, state: AppState, scene: Scene):
   const hint = h("p", {
     className: "hint",
     textContent:
-      "WASD move · Q/E down, up · drag look · right-drag or scroll move · Shift+scroll height · Shift fast",
+      "WASD move · Q/E down, up · drag look · right-drag or scroll move · Shift+scroll height · Shift fast · drag an object to move it · Shift+drag an object for its height · Esc cancels",
   });
   stage.append(h("div", { className: "panel" }, text, tileText), hint);
   stage.after(timeline);

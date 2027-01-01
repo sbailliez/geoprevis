@@ -1,8 +1,9 @@
 import { toRadians } from "../../src/core/angles.ts";
 import { cameraAt, horizontalFov } from "../../src/core/camera.ts";
 import { allDefinitions, definitionFor } from "../../src/core/catalog.ts";
+import { FRAMES, type FrameFormat, frameOf } from "../../src/core/frame.ts";
 import { aboveSeaLevelM, moveBy } from "../../src/core/geo.ts";
-import type { CameraKey, Project, Shot } from "../../src/core/model.ts";
+import type { CameraKey, PlacedObject, Project, Shot } from "../../src/core/model.ts";
 import { placementAt } from "../../src/core/motion.ts";
 
 /** A rectangle on the map in degrees. */
@@ -19,8 +20,10 @@ const MIN_RADIUS_M = 50;
 export const VIEW_M = 2500;
 /** The city around each camera and each object. */
 const MARGIN_M = 300;
-/** A camera and an object can move between A and B on a curve. */
-const MOMENTS = [0, 0.25, 0.5, 0.75, 1];
+/** A camera can turn between A and B. */
+const CAMERA_MOMENTS = [0, 0.25, 0.5, 0.75, 1];
+/** An object can move on a curve with many points. */
+const OBJECT_MOMENTS = Array.from({ length: 25 }, (_, i) => i / 24);
 
 export type Place = { lat: number; lon: number };
 type Point = Place;
@@ -39,18 +42,10 @@ export function areaAround(at: string, radius: string | undefined): Area {
 
 /** The area that the cameras see and where the objects are. */
 export function areaOfShots(project: Project): Area {
-  const points: Point[] = [];
-  const definitions = allDefinitions(project);
-  for (const shot of project.shots) {
-    for (const t of MOMENTS) {
-      points.push(...viewPoints(cameraAt(shot, t)));
-      for (const object of shot.objects) {
-        const { definition } = definitionFor(object, definitions);
-        const place = placementAt(object, t, shot.clipSeconds, definition.terminalMps);
-        points.push(...corners(place, MARGIN_M));
-      }
-    }
-  }
+  const points = project.shots.flatMap((shot) => [
+    ...CAMERA_MOMENTS.flatMap((t) => viewPoints(cameraAt(shot, t), frameOf(project))),
+    ...objectPlaces(project, shot).flatMap((place) => corners(place, MARGIN_M)),
+  ]);
   if (!points.length)
     throw new Error("The project has no shots. Make a shot, or use --at <lat,lon> --radius <m>");
   const area = around(points, 0);
@@ -65,30 +60,38 @@ export function areaOfShots(project: Project): Area {
 }
 
 /** The positions of the cameras and the objects of a shot. */
-export function positionsOf(project: Project, shot: Shot): Place[] {
+export const positionsOf = (project: Project, shot: Shot): Place[] => [
+  ...CAMERA_MOMENTS.map((t) => cameraAt(shot, t)),
+  ...objectPlaces(project, shot),
+];
+
+function objectPlaces(project: Project, shot: Shot): Place[] {
   const definitions = allDefinitions(project);
-  return MOMENTS.flatMap((t) => [
-    cameraAt(shot, t),
-    ...shot.objects.map((object) =>
-      placementAt(object, t, shot.clipSeconds, definitionFor(object, definitions).definition.terminalMps),
-    ),
-  ]);
+  const places = (object: PlacedObject): Place[] => {
+    const { terminalMps } = definitionFor(object, definitions).definition;
+    return OBJECT_MOMENTS.map((t) => placementAt(object, t, shot.clipSeconds, terminalMps));
+  };
+  return shot.objects.flatMap((object) => [...places(object), ...(object.via ?? [])]);
 }
 
 /** The terrain tiles end near the poles. */
 const isPlace = (lat: number, lon: number): boolean => Math.abs(lat) <= 80 && Math.abs(lon) <= 179.9;
 
-function viewPoints(camera: CameraKey): Point[] {
-  const fov = horizontalFov(camera.lensMm);
-  // The frame is not higher than it is wide in most formats, so the horizontal angle is sufficient for the top.
-  const top = toRadians(camera.pitch) + fov / 2;
+/** The corners of the frame on the ground, or at the distance `VIEW_M` if that is nearer. */
+function viewPoints(camera: CameraKey, frame: FrameFormat): Point[] {
+  const side = Math.tan(horizontalFov(camera.lensMm, frame) / 2);
+  const top = side / FRAMES[frame].aspect;
+  const pitch = toRadians(camera.pitch);
   const height = Math.max(10, aboveSeaLevelM(camera));
-  const reach = top < 0 ? Math.min(VIEW_M, height / Math.tan(-top)) : VIEW_M;
-  const points = corners(camera, Math.min(VIEW_M, Math.max(MARGIN_M, camera.pitch < -45 ? height : 0)));
-  for (const part of [-0.5, -0.25, 0, 0.25, 0.5]) {
-    const direction = toRadians(camera.heading) + part * fov;
-    points.push(moveBy(camera, Math.cos(direction) * reach, Math.sin(direction) * reach));
-  }
+  const points = corners(camera, MARGIN_M);
+  for (const up of [-top, top])
+    for (const right of [-side, -side / 2, 0, side / 2, side]) {
+      const forward = Math.cos(pitch) - up * Math.sin(pitch);
+      const down = -Math.sin(pitch) - up * Math.cos(pitch);
+      const reach = down > 0 ? Math.min(VIEW_M, (height * Math.hypot(forward, right)) / down) : VIEW_M;
+      const direction = toRadians(camera.heading) + Math.atan2(right, forward);
+      points.push(moveBy(camera, Math.cos(direction) * reach, Math.sin(direction) * reach));
+    }
   return points;
 }
 

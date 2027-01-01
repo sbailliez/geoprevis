@@ -1,6 +1,7 @@
 import "./styles.css";
 import { automate } from "./automation.ts";
 import type { Project } from "./core/model.ts";
+import { ObjectDrag } from "./dragging.ts";
 import type { ServerStatus } from "./exporter.ts";
 import { placeObject } from "./placing.ts";
 import { Saver } from "./saver.ts";
@@ -9,6 +10,7 @@ import { Scene } from "./scene/scene.ts";
 import { AppState } from "./state.ts";
 import { buildExportPanel } from "./ui/exportPanel.ts";
 import { buildOverlay } from "./ui/overlay.ts";
+import { placePanel } from "./ui/placePanel.ts";
 import { buildSidebar } from "./ui/sidebar.ts";
 import { watchProject } from "./watcher.ts";
 
@@ -42,7 +44,10 @@ async function start(): Promise<void> {
 
   const stage = element("stage");
   const scene = new Scene(stage, element("frame"), state);
-  const updateSidebar = buildSidebar(element("sidebar"), state, saver, (place) => scene.surfaceHeight(place));
+  const places = placePanel(state, scene, status.searchHost);
+  const updateSidebar = buildSidebar(element("sidebar"), state, saver, places, (place) =>
+    scene.surfaceHeight(place),
+  );
   const updateExport = buildExportPanel(element("sidebar"), state, scene, status);
   const updateOverlay = buildOverlay(stage, state, scene);
   state.onChange(() => {
@@ -51,7 +56,8 @@ async function start(): Promise<void> {
     updateExport();
     updateOverlay();
   });
-  attachControls(scene.viewer.scene.canvas, state, (x, y) => placeObject(state, scene.pick(x, y)));
+  const objects = new ObjectDrag(state, scene);
+  attachControls(scene.viewer.scene.canvas, state, objects, (x, y) => placeObject(state, scene.pick(x, y)));
   const options = new URLSearchParams(location.search);
   if (options.has("debug")) Object.assign(window, { geoprevis: { state, scene } });
   state.notify();

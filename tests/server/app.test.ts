@@ -217,3 +217,25 @@ describe("root file cache", () => {
     expect(sentTag()).toBeNull();
   });
 });
+
+describe("the place search", () => {
+  const body = JSON.stringify({ text: "Brooklyn Bridge", lat: 40.7, lon: -74 });
+  const json = { "content-type": "application/json" };
+  it("is off without a search service, and refuses a foreign website", async () => {
+    expect(JSON.parse((await send("/api/status")).body).searchHost).toBeNull();
+    expect((await send("/api/places", { method: "POST", headers: json, body })).status).toBe(403);
+    for (const [name, value] of [
+      ["origin", "https://example.com"],
+      ["sec-fetch-site", "cross-site"],
+    ] as const) {
+      const headers = { ...json, [name]: value };
+      const answer = await send("/api/places", { method: "POST", headers, body });
+      expect(answer.body).toContain("not permitted");
+    }
+    const plain = { "content-type": "text/plain" };
+    expect((await send("/api/places", { method: "POST", headers: plain, body })).status).toBe(415);
+    expect((await send("/api/places?text=x")).status).toBe(404);
+    const empty = JSON.stringify({ text: " ", lat: 40.7, lon: -74 });
+    expect((await send("/api/places", { method: "POST", headers: json, body: empty })).status).toBe(422);
+  });
+});

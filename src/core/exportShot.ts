@@ -1,12 +1,12 @@
 import { toDegrees } from "./angles.ts";
 import { cameraAt, type FramePosition, horizontalFov, projectObject } from "./camera.ts";
 import { definitionFor } from "./catalog.ts";
-import { aboveSeaLevelM, distanceM } from "./geo.ts";
-import { type ObjectDefinition, SENSOR_WIDTH_MM, type Shot } from "./model.ts";
-import { describeMotion, placementAt } from "./motion.ts";
-
-export const EXPORT_WIDTH = 1920;
-export const EXPORT_HEIGHT = 1080;
+import { FRAMES, type FrameFormat } from "./frame.ts";
+import { aboveSeaLevelM, distanceM, type GeoPoint } from "./geo.ts";
+import type { ObjectDefinition, PlacedObject, Shot } from "./model.ts";
+import { describeMotion, placementAt, pointTime, steadyFacts } from "./motion.ts";
+import { pathLengthM } from "./path.ts";
+import { notMeasured } from "./visibility.ts";
 
 /** One moment of the shot: A at t = 0 or B at t = 1. */
 export interface ExportMoment {
@@ -14,6 +14,8 @@ export interface ExportMoment {
   t: 0 | 1;
   cityFile?: string;
   guideFile?: string;
+  /** The visible part of each object of the shot, if geoprevis measured it. */
+  visiblePercent?: (number | null)[];
 }
 
 const EXPORT_FILE =
@@ -78,6 +80,55 @@ export const inFrame = (at: FramePosition): boolean =>
 
 const round = (value: number, digits: number): number => Number(value.toFixed(digits));
 
+const POSITION_STEPS = 24;
+
+interface PathData {
+  averageSpeedMps?: number;
+  highestSpeedMps?: number;
+  pathLengthM?: number;
+  /** The points between A and B, and the time at which the object is there. */
+  via?: (GeoPoint & { aboveSeaLevelM: number; seconds: number })[];
+  easing?: PlacedObject["easing"];
+  positions?: ReturnType<typeof positions>;
+}
+
+/** The facts about the path of an object that moves. A straight path at a constant speed has no list of positions. */
+function pathData(shot: Shot, object: PlacedObject, frame: FrameFormat): PathData {
+  const { end, motion, via, easing } = object;
+  if (!end) return {};
+  if (motion !== "steady") return { averageSpeedMps: round(pathLengthM(object) / shot.clipSeconds, 2) };
+  const { lengthM, averageMps, highestMps } = steadyFacts(object, shot.clipSeconds);
+  return {
+    averageSpeedMps: round(averageMps, 2),
+    highestSpeedMps: round(highestMps, 2),
+    pathLengthM: round(lengthM, 2),
+    ...(via?.length && {
+      via: via.map((point, i) => ({
+        ...point,
+        aboveSeaLevelM: round(aboveSeaLevelM(point), 2),
+        seconds: round(pointTime(object, i) * shot.clipSeconds, 2),
+      })),
+    }),
+    ...(easing && { easing }),
+    ...((via?.length || easing) && { positions: positions(shot, object, frame) }),
+  };
+}
+
+/** The place and the center in the frame at equal intervals of the clip. */
+function positions(shot: Shot, object: PlacedObject, frame: FrameFormat) {
+  return Array.from({ length: POSITION_STEPS + 1 }, (_, i) => {
+    const t = i / POSITION_STEPS;
+    const { lat, lon, heightM, yaw } = placementAt(object, t, shot.clipSeconds);
+    const at = projectObject(cameraAt(shot, t), { lat, lon, heightM, yaw }, object.sizeM, frame);
+    return {
+      seconds: round(t * shot.clipSeconds, 3),
+      // 7 digits of a degree are approximately 1 cm.
+      place: { lat: round(lat, 7), lon: round(lon, 7), heightM: round(heightM, 2), yaw: round(yaw, 1) },
+      frame: at && { xPercent: round(at.xPercent, 2), yPercent: round(at.yPercent, 2) },
+    };
+  });
+}
+
 /** The facts about a shot for the person or the program that makes the final image. */
 export function exportData(
   shot: Shot,
@@ -85,8 +136,11 @@ export function exportData(
   moments: ExportMoment[],
   city: CityInfo,
   exportedAt: string,
+  frame: FrameFormat,
 ) {
+  const { widthPx, heightPx, sensorWidthMm } = FRAMES[frame];
   const speed = (meters: number): number => round(meters / shot.clipSeconds, 2);
+  const visibilityNote = shot.objects.length ? notMeasured(city) : undefined;
   return {
     schemaVersion: 1,
     exportedAt,
@@ -94,10 +148,11 @@ export function exportData(
     name: shot.name,
     notes: shot.notes,
     clipSeconds: shot.clipSeconds,
-    image: { widthPx: EXPORT_WIDTH, heightPx: EXPORT_HEIGHT, sensorWidthMm: SENSOR_WIDTH_MM },
+    image: { widthPx, heightPx, sensorWidthMm },
     city,
+    ...(visibilityNote && { visibilityNote }),
     ...(shot.cameraEnd && { cameraSpeedMps: speed(distanceM(shot.cameraStart, shot.cameraEnd)) }),
-    moments: moments.map(({ name, t, cityFile, guideFile }) => {
+    moments: moments.map(({ name, t, cityFile, guideFile, visiblePercent }) => {
       const camera = cameraAt(shot, t);
       return {
         name,
@@ -107,12 +162,12 @@ export function exportData(
         camera: {
           ...camera,
           aboveSeaLevelM: round(aboveSeaLevelM(camera), 2),
-          horizontalFovDegrees: round(toDegrees(horizontalFov(camera.lensMm)), 2),
+          horizontalFovDegrees: round(toDegrees(horizontalFov(camera.lensMm, frame)), 2),
         },
-        objects: shot.objects.map((object) => {
+        objects: shot.objects.map((object, i) => {
           const { definition } = definitionFor(object, definitions);
           const place = placementAt(object, t, shot.clipSeconds, definition.terminalMps);
-          const at = projectObject(camera, place, object.sizeM);
+          const at = projectObject(camera, place, object.sizeM, frame);
           return {
             id: object.id,
             place: { ...place, aboveSeaLevelM: round(aboveSeaLevelM(place), 2) },
@@ -123,8 +178,10 @@ export function exportData(
               widthPercent: round(at.widthPercent, 2),
               heightPercent: round(at.heightPercent, 2),
               distanceM: round(at.distanceM, 2),
+              /** A part of the box is in the frame. It does not tell if a building hides the object. */
               visible: inFrame(at),
             },
+            ...(visiblePercent && { visiblePercent: visiblePercent[i] ?? null }),
           };
         }),
       };
@@ -138,7 +195,7 @@ export function exportData(
         category: definition.category,
         sizeM: object.sizeM,
         motion: object.end ? object.motion : "none",
-        ...(object.end && { averageSpeedMps: speed(distanceM(object.start, object.end)) }),
+        ...pathData(shot, object, frame),
         motionNotes: describeMotion(object, definition, shot.clipSeconds),
       };
     }),

@@ -64,6 +64,22 @@ export class ObjectRenderer {
     }
   }
 
+  /** The key of the object that a primitive is a part of. */
+  keyOf(primitive: unknown): string | undefined {
+    for (const [key, item] of this.items) if (item.primitives.some((own) => own === primitive)) return key;
+    return undefined;
+  }
+
+  /** Runs the work while the objects are not visible. */
+  hidden<T>(work: () => T): T {
+    this.collection.show = false;
+    try {
+      return work();
+    } finally {
+      this.collection.show = true;
+    }
+  }
+
   primitives(): Primitive[] {
     return [...this.items.values()].flatMap((item) => item.primitives);
   }
@@ -108,6 +124,28 @@ function makePrimitives({ definition, ghost }: VisibleObject): Primitive[] {
       { flat: true, translucent: true },
     ),
   ];
+}
+
+/** The shape of an object in one flat color, without its edges. Each part hides what is behind it. */
+export function makeMask(
+  { definition, placement }: VisibleObject,
+  css: string,
+  withTransparentParts: boolean,
+): Primitive[] {
+  const { parts } = definition.shape;
+  const solid = (part: Part) => part.kind !== "line" && (withTransparentParts || part.opacity === 1);
+  const lines = withTransparentParts ? parts.filter((part) => part.kind === "line") : [];
+  const modelMatrix = placementMatrix(placement);
+  return [
+    parts.filter(solid).flatMap((part) => solidInstance(part, false) ?? []),
+    lines.flatMap((part) => lineInstance(part, false) ?? []),
+  ]
+    .filter((instances) => instances.length)
+    .map((geometryInstances) => {
+      for (const instance of geometryInstances) instance.attributes = color(css, 1, false);
+      const appearance = new PerInstanceColorAppearance({ flat: true, translucent: false, closed: false });
+      return new Primitive({ geometryInstances, appearance, modelMatrix, asynchronous: false });
+    });
 }
 
 const color = (css: string, opacity: number, ghost: boolean) => ({

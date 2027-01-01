@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { areaAround, areaOfShots, Plane, sizeOf } from "../../server/openCity/area.ts";
+import { areaAround, areaOfShots, Plane, positionsOf, sizeOf } from "../../server/openCity/area.ts";
 import { seaOf } from "../../server/openCity/coast.ts";
 import { type Line, mapParts, readMap } from "../../server/openCity/osm.ts";
 import { readPng } from "../../server/openCity/png.ts";
@@ -244,6 +244,34 @@ it("makes an area around a place, or from what the cameras see", () => {
   expect(seen.north - 40.7).toBeGreaterThan(5 * (40.7 - seen.south));
   project.shots.push({ ...shot, id: "1B", cameraStart: { ...cameraStart, lat: 41 } });
   expect(() => areaOfShots(project)).toThrow("The limit is 6 × 6 km");
+});
+
+it("includes the curve of an object, and uses the frame format", () => {
+  const project = emptyProject("Film");
+  // The camera looks at the ground in front of it.
+  const cameraStart = { lat: 40.7, lon: -74, heightM: 70, heading: 0, pitch: -35, lensMm: 24 };
+  const shot: Shot = { id: "1A", name: "", notes: "", clipSeconds: 4, cameraStart, objects: [] };
+  project.shots.push(shot);
+  const wide = areaOfShots(project);
+  project.frame = "9:16";
+  const high = areaOfShots(project);
+  expect(sizeOf(wide).height).toBeLessThan(1500);
+  // The top of a high frame sees the horizon.
+  expect(sizeOf(high).height).toBeGreaterThan(2500);
+  delete project.frame;
+
+  const point = (lat: number, lon: number) => ({ lat, lon, heightM: 0 });
+  const start = { ...point(40.7, -74), yaw: 0 };
+  const sizeM = { length: 5, width: 2, height: 1.5 };
+  const car = { id: "car", label: "", definitionId: "sedan", sizeM, start, motion: "steady" as const };
+  const via = [point(40.701, -73.985), point(40.703, -73.985)];
+  shot.objects.push({ ...car, end: { ...point(40.704, -74), yaw: 0 }, via });
+  const curved = areaOfShots(project);
+  // The curve goes to the east of its two points, and the margin is 300 m.
+  const metersEast = (curved.east + 73.985) * 84_400;
+  expect(metersEast).toBeGreaterThan(330);
+  expect(metersEast).toBeLessThan(900);
+  expect(positionsOf(project, shot)).toContainEqual(via[0]);
 });
 
 it("uses the same parts of the map for an area that is near", () => {

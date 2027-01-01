@@ -1,11 +1,20 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { z } from "zod";
 import { exportFileKind } from "../src/core/exportShot.ts";
 import { parseProject } from "../src/core/model.ts";
+import { MAX_PLACE_TEXT } from "../src/core/places.ts";
 import { writeExport } from "./exportFiles.ts";
 import { GOOGLE_TILES_PATH, type GoogleTiles } from "./googleTiles.ts";
+import { type PlaceSearch, SearchError } from "./placeSearch.ts";
 import { type ProjectStore, RevisionConflict } from "./projectStore.ts";
 import { sendFile } from "./staticFiles.ts";
 
+/** A POST with JSON makes the browser ask for permission first, so a foreign website cannot start a search. */
+const PlaceRequest = z.strictObject({
+  text: z.string().trim().min(1).max(MAX_PLACE_TEXT),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+});
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
 const EXPORT_PATH = "/api/export/";
 /** The first 3 bytes of each JPEG file. */
@@ -24,6 +33,8 @@ export interface AppOptions {
   exportDir: string;
   /** Permits the Google city in the exported images. */
   exportCityImage?: boolean;
+  /** Without it, the search for a place is off. */
+  places?: PlaceSearch;
 }
 
 class HttpError extends Error {
@@ -121,6 +132,13 @@ async function route(req: IncomingMessage, res: ServerResponse, options: AppOpti
     sendJson(res, 200, { name });
     return;
   }
+  if (path === "/api/places" && req.method === "POST") {
+    const body = PlaceRequest.safeParse(parseJson(await readBody(req, "application/json")));
+    if (!body.success) throw new HttpError(422, "The search text or the position is not correct");
+    if (!options.places) throw new HttpError(403, "The place search is off");
+    sendJson(res, 200, { places: await options.places.search(body.data.text, body.data) });
+    return;
+  }
   if (req.method !== "GET") throw new HttpError(405, "This method is not permitted");
 
   if (path === "/api/project") {
@@ -144,6 +162,7 @@ async function route(req: IncomingMessage, res: ServerResponse, options: AppOpti
       citySource: options.localTilesDir ? "local" : "google",
       exportCityImage: cityPermitted,
       exportDir: options.exportDir,
+      searchHost: options.places?.host ?? null,
       rootRequests: google.rootRequests,
     });
     return;
@@ -167,7 +186,8 @@ export function createApp(options: AppOptions): Server {
         res.destroy();
         return;
       }
-      if (error instanceof HttpError) sendJson(res, error.status, { error: error.message });
+      if (error instanceof HttpError || error instanceof SearchError)
+        sendJson(res, error.status, { error: error.message });
       else if (error instanceof RevisionConflict) sendJson(res, 409, { error: error.message });
       else {
         console.error(error);

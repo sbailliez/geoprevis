@@ -6,7 +6,10 @@
 - The commands for agents are in `server/agentCommands.ts`. When you change one, also change `.agents/skills/geoprevis/SKILL.md` and `docs/reference/cli.md`.
 - Units are meters, seconds and degrees. Feet and mph are for display only.
 - `heightM` is above the WGS84 ellipsoid, not above sea level. Use `seaLevelM` to convert.
+- The frame format belongs to the project. `src/core/frame.ts` has its sizes. The `fov` of Cesium is the angle of the long side, so it is vertical for 9:16.
+- `placementAt` in `src/core/motion.ts` is the only function that gives the position of an object at a time. Never interpolate `start` and `end`: a path can have points and a slow start.
 - Object axes: x = right, y = front, z = up. The origin is the ground point below the object. Yaw is a compass direction.
+- A drag changes the project between `AppState.hold` and `AppState.release`. It is then one undo step and one save.
 - `sampleHeight` of Cesium ignores only the exact objects in its list. It does not look into a collection.
 - A new person or animal goes in `src/core/catalogLiving.ts`. A new vehicle, aircraft or ship goes in `src/core/catalogVehicles.ts`. Set `source`, and list each value without a source in `estimates`.
 - Shapes: `src/core/solids.ts` makes closed solids from cross-sections. People are in `shapesPeople.ts`, and vehicles are in `shapesRoad.ts`, `shapesRail.ts`, `shapesAir.ts` and `shapesShips.ts`. Each cross-section must be convex. A part with an opacity below 1 is for a turning rotor or a propeller.
@@ -16,9 +19,12 @@
 - Put the offset of a part in its geometry, not in the `modelMatrix` of its `GeometryInstance`. The export test compares the pixels with the data.
 - The export draws through `src/scene/capture.ts`. It must put back each setting of the scene that it changes.
 - `server/openCity` makes a city from OpenStreetMap and terrain data. Its tests use small handmade answers. Do not send a request to the public servers in a test.
+- `notMeasured` in `src/core/visibility.ts` decides if the export can measure the picture. Never measure or analyze a picture of the Google city.
 - The Google city stays out of the exported images by default. The server refuses it unless the local configuration permits it.
+- A place search starts only when a person presses Enter or runs `place`. Never search while a person types. Tests use a local search service.
 - Before a commit, run `npm run check` and `npm run test:browser`.
 - `vite.config.ts` repairs a fault of Cesium with empty tiles. After an update of Cesium, the build stops if the repaired code changed. Run the browser tests: the test city contains the fault.
 - The documentation is in `docs/`. When you change a command, a field, a button or a limit, change its page in the same commit. A new page also goes in `README.md`, `docs/README.md` and `docs/llms.txt`.
 - After a change of the catalog, run `npm run docs:catalog`. After a change of the editor that is visible, run `npm run docs:images` and look at each picture.
-- The pictures show the fictional city of `scripts/demoCity.ts`, never the Google city or a real film.
+- The command `sample` and the pictures share the shots and the city of `server/sampleProject.ts` and `server/demoCity.ts`. If you change them, the pictures of the documentation change.
+- The pictures show the fictional city of `server/demoCity.ts`, never the Google city or a real film.

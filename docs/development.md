@@ -18,7 +18,7 @@ title: "Development"
 
 To also test the import on a real old project, set `GEOPREVIS_LEGACY_DIR` to its folder.
 
-The browser tests use the Chrome of your computer. No test sends a request to Google.
+The browser tests use the Chrome of your computer. No test sends a request to Google or to a search service.
 
 ## Folders
 
@@ -39,8 +39,8 @@ The browser tests use the Chrome of your computer. No test sends a request to Go
 - Each page starts with a `title`.
 - When you add, move or rename a page, update `README.md`, `docs/README.md` and `docs/llms.txt`. A test finds a missing page and a broken link.
 - When you change a command, a field, a button or a limit, change its page in the same commit.
-- The pictures show a fictional city from `scripts/demoCity.ts`. Do not use pictures of the Google city or of a real film project.
-- Nano Banana 3, Veo 3.1 and Gemini Omni 1.2 Flash made the files `docs/assets/result*`, and `npm run retime` corrected the Omni clip. `npm run docs:images` does not make them. If you change shot `1A` of the demo project, make them again with the prompts of [the example](features/reference-frames.md).
+- The pictures show a fictional city from `server/demoCity.ts`. Do not use pictures of the Google city or of a real film project.
+- Nano Banana 3, Veo 3.1 and Gemini Omni 1.2 Flash made the files `docs/assets/result*`, and `npm run retime` corrected the Omni clip. `npm run docs:images` does not make them. If you change `HELICOPTER_SHOT` in `server/sampleProject.ts`, make them again with the prompts of [the example](features/reference-frames.md).
 - Look at each picture after `npm run docs:images`, before you commit it.
 
 ## Continuous Integration

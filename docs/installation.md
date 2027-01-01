@@ -6,18 +6,30 @@ title: "Installation"
 
 ## What You Need
 
-- **Node 24 or later.** Node runs the TypeScript files directly, so there is no build step for the server.
+- **Node 24 or later.** Node runs the TypeScript files directly.
 - **A browser with WebGL 2.** The tests use Chrome.
-- **A source for the city.** Use [Google Photorealistic 3D Tiles](features/city-tiles.md) or [the open city](features/open-city.md), which needs no account.
+- **A source for a real city.** Use [Google Photorealistic 3D Tiles](features/city-tiles.md) or [the open city](features/open-city.md), which needs no account. The sample project has its own fictional city.
 
-## Install and Build
+## Install and See the Sample
 
 ```sh
 git clone https://github.com/sbailliez/geoprevis.git
 cd geoprevis
 npm ci
-npm run build
+npm run geoprevis -- sample
 ```
+
+The last command makes a project with a small fictional city and 3 shots, and opens it in your browser. No account is necessary. The first start also builds the page of the editor.
+
+| Shot | What it shows |
+| --- | --- |
+| `1A` | A helicopter and a camera that move from A to B |
+| `2A` | People and vehicles of the correct size on an avenue |
+| `3A` | A fall with gravity, and the warning for a movement that is not possible |
+
+Press **Play**. Hold the mouse on the name of the shot to read what you can try.
+
+The project is in `~/Documents/geoprevis/sample`. To use a different folder, write it after `sample`. The same command opens the project again and keeps your changes. To start again from the beginning, remove the folder.
 
 ## Give Access to the City
 
@@ -60,18 +72,18 @@ The import reads the old files and does not change them. It shows a line for eac
 ```sh
 git pull
 npm ci
-npm run build
 ```
 
-Then start the server again and reload the page.
+Then start the server again and reload the page. geoprevis compares the page with its source and builds it again if the source changed.
 
 ## Troubleshooting
 
 | Message or symptom                                         | Cause                                                   | What to do                                              |
 | ---------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- |
-| `The page is not built`                                    | There is no `dist` folder                               | Run `npm run build`                                     |
+| `Cannot find package`                                      | The packages are not installed                          | Run `npm ci`                                            |
+| `I cannot build the page`                                  | A package is missing, or the folder is read-only        | Run `npm ci && npm run build`                           |
 | `Port 8790 is in use`                                      | A different program or a second geoprevis uses the port | Stop it, or add `--port 8791`                           |
-| `No Google credential`                                     | No key and no Google Cloud project                      | See [Give access to the city](#give-access-to-the-city) |
+| `No Google credential`                                     | No key and no Google Cloud project                      | [Give access to the city](#give-access-to-the-city), or run `npm run geoprevis -- sample` |
 | `The gcloud login is not valid`                            | The login is too old                                    | Run `gcloud auth login`, then reload the page           |
 | `Not saved: Another window or program changed the project` | The file changed after this page read it                | Reload the page. The change on the screen is lost       |
 | Some tiles failed                                          | The network or Google had a problem                     | Reload the page                                         |

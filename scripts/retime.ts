@@ -5,8 +5,9 @@ import { parseArgs } from "node:util";
 import { cameraAt, projectObject } from "../src/core/camera.ts";
 import { BUILT_IN_OBJECTS } from "../src/core/catalog.ts";
 import type { exportData } from "../src/core/exportShot.ts";
+import { FRAME_FORMATS, FRAMES } from "../src/core/frame.ts";
 import { placementAt } from "../src/core/motion.ts";
-import { retime, type TimePoint } from "../src/core/retime.ts";
+import { retime, timeExpression } from "../src/core/retime.ts";
 
 const HELP = `Corrects the timing of a generated clip. ffmpeg is necessary.
 
@@ -28,26 +29,20 @@ function plannedPositions(data: ShotData, id: string | undefined, vertical: bool
   const start = a?.objects.find((o) => o.id === object?.id)?.place;
   const end = b?.objects.find((o) => o.id === object?.id)?.place;
   if (!a || !b || !object || !start || !end) throw new Error("The shot has no such object that moves");
+  const { widthPx, heightPx } = data.image;
+  const format = FRAME_FORMATS.find((f) => FRAMES[f].widthPx === widthPx && FRAMES[f].heightPx === heightPx);
+  if (!format) throw new Error(`I do not know the image size ${widthPx} × ${heightPx} of the data file`);
   const { terminalMps } = BUILT_IN_OBJECTS.find((d) => d.name === object.type) ?? {};
   const motion = object.motion === "fall" || object.motion === "arc" ? object.motion : "steady";
   return Array.from({ length: PLAN_STEPS + 1 }, (_, i) => {
     const t = i / PLAN_STEPS;
     const camera = cameraAt({ cameraStart: a.camera, cameraEnd: b.camera }, t);
-    const place = placementAt({ start, end, motion }, t, data.clipSeconds, terminalMps);
-    const frame = projectObject(camera, place, object.sizeM);
+    const path = { start, end, motion, via: object.via, easing: object.easing } as const;
+    const place = placementAt(path, t, data.clipSeconds, terminalMps);
+    const frame = projectObject(camera, place, object.sizeM, format);
     if (!frame) throw new Error("The object goes behind the camera");
     return vertical ? frame.yPercent : frame.xPercent;
   });
-}
-
-/** Writes the change of timing as an expression for the setpts filter of ffmpeg. */
-function timeExpression(points: TimePoint[]): string {
-  return points.slice(1).reduceRight((rest, to, i) => {
-    const from = points[i] ?? to;
-    const rate = (to.planned - from.planned) / (to.clip - from.clip || 1);
-    const line = `${from.planned.toFixed(5)}+(T-${from.clip.toFixed(5)})*${rate.toFixed(5)}`;
-    return rest ? `if(lt(T,${to.clip.toFixed(5)}),${line},${rest})` : line;
-  }, "");
 }
 
 const { values, positionals } = parseArgs({
