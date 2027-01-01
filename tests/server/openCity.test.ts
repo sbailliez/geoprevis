@@ -296,6 +296,39 @@ it("keeps the ends of a bridge on its streets", () => {
   for (const height of deckOf(30, () => 12, [river])) expect(height).toBeGreaterThan(11.9);
 });
 
+it("has no step in a deck where two roads come together", () => {
+  const [street, bridge] = [{ highway: "primary" }, { highway: "primary", bridge: "yes" }];
+  const way = (id: number, tags: Record<string, string>, points: [number, number][], nodes: number[]) =>
+    line(id, tags, points, nodes);
+  const a: [number, number] = [-150, 20];
+  const b: [number, number] = [-150, -20];
+  const middle: [number, number] = [-120, 0];
+  const c: [number, number] = [150, 0];
+  const elements = [
+    way(1, street, [[-290, 60], a], [1, 2]),
+    way(2, street, [[-290, -60], b], [3, 4]),
+    way(3, bridge, [a, middle], [2, 5]),
+    way(4, bridge, [b, middle], [4, 5]),
+    way(5, bridge, [middle, c], [5, 6]),
+    way(6, street, [c, [290, 0]], [6, 7]),
+  ];
+  const map = readMap(elements, plane);
+  const ground = new Ground(plane.width, plane.height, [], (x) =>
+    x - centerX < -130 ? 40 : x - centerX > 140 ? 28 : 10,
+  );
+  const decks = [...bridgeDecks(map.roads, map.bridges, ground).values()];
+  for (const deck of decks)
+    for (const [i, { at, height }] of deck.slice(1).entries()) {
+      const before = deck[i] as (typeof deck)[number];
+      const long = Math.hypot(at[0] - before.at[0], at[1] - before.at[1]);
+      expect(Math.abs(height - before.height) / long).toBeLessThan(0.05);
+    }
+  const ends = decks.map((deck) => [deck[0]?.height, deck.at(-1)?.height]);
+  expect(ends[0]?.[0]).toBeCloseTo(40, 1);
+  expect(ends[1]?.[0]).toBeCloseTo(40, 1);
+  expect(ends[2]?.[1]).toBeCloseTo(28, 1);
+});
+
 it("does not make millions of points for a wrong bridge", () => {
   const far = line(4, { highway: "primary", bridge: "yes" }, [
     [-100, 0],
@@ -307,6 +340,7 @@ it("does not make millions of points for a wrong bridge", () => {
 });
 
 const tower = (height: string) => building(1, [0, 0], 40, { height });
+const levels = building(1, [0, 0], 40, { "building:levels": "30" });
 const piece = (id: number, center: [number, number], size: number, tags: Record<string, string>) =>
   building(id, center, size, { building: "no", "building:part": "yes", ...tags });
 
@@ -320,10 +354,23 @@ it.each([
     100,
   ],
   ["a narrow top", [piece(2, [0, 0], 10, { min_height: "30", height: "100" })], 30],
+  [
+    "a narrow top and a mast",
+    [
+      piece(2, [0, 0], 10, { min_height: "30", height: "100" }),
+      piece(3, [0, 0], 3, { min_height: "100", height: "130" }),
+    ],
+    30,
+  ],
 ])("gives the correct height to the outline of a tower with %s", (_, parts, height) => {
   // No part is near this corner.
   const { top } = heightsNear([tower("100"), ...parts], [20, 20], 3);
   expect(top).toBeCloseTo(GROUND_M + height, 0);
+});
+
+it("gives the correct height to an outline with only levels and a narrow top", () => {
+  const top = piece(2, [0, 0], 10, { min_height: "40", height: "120" });
+  expect(heightsNear([levels, top], [20, 20], 3).top).toBeCloseTo(GROUND_M + 40, 0);
 });
 
 it("gives a part without a height the height of its building", () => {
@@ -491,6 +538,16 @@ it("gives a problem for each shot with a camera or an object outside the city", 
 it("warns about an empty map and asks for it again", async () => {
   const empty = await makeCity(dir, area, fakeNet([]).net, OVERPASS_URL);
   expect(empty.warnings).toEqual([expect.stringContaining("no buildings and no roads")]);
+  // The parts of the map are larger than the area.
+  const outside = [
+    building(1, [1500, 0], 20, {}),
+    line(2, { highway: "primary" }, [
+      [1500, 50],
+      [1600, 50],
+    ]),
+  ];
+  const other = await makeCity(join(dir, "other"), area, fakeNet(outside).net, OVERPASS_URL);
+  expect(other.warnings).toEqual([expect.stringContaining("no buildings and no roads")]);
   const next = await makeCity(dir, area, fakeNet([TOWER]).net, "https://map.example/api");
   expect(next.buildings.drawn).toBe(1);
   expect(next.warnings).toEqual([]);

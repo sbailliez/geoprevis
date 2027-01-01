@@ -150,18 +150,22 @@ function blocksOf(
     );
   };
   const marked = new Uint8Array(heights.length);
-  const queue: number[] = [];
-  const mark = (i: number): void => {
+  const queue: [pixel: number, wall: number][] = [];
+  const mark = (i: number, wall: number): void => {
     marked[i] = 1;
-    queue.push(i);
+    queue.push([i, wall]);
   };
   for (let i = 0; i < heights.length; i++)
-    if (isNarrow(i) && neighbors(i, (k, rise) => at(i) - at(k) > rise)) mark(i);
+    if (isNarrow(i) && neighbors(i, (k, rise) => at(i) - at(k) > rise)) mark(i, i);
   // The center of a wide roof is far from the walls. It is as high as the edge of the roof, or higher.
+  // On a ridge, the ground beside the building is also as high, so the search stops at the size of a building.
+  const distance = (a: number, b: number): number =>
+    Math.hypot((a % width) - (b % width), Math.floor(a / width) - Math.floor(b / width)) * pixelM;
   for (let n = 0; n < queue.length; n++) {
-    const i = queue[n] as number;
+    const [i, wall] = queue[n] as (typeof queue)[number];
     neighbors(i, (k) => {
-      if (!marked[k] && isNarrow(k) && at(k) >= at(i) - WALL_M) mark(k);
+      if (!marked[k] && isNarrow(k) && at(k) >= at(i) - WALL_M && distance(k, wall) <= BUILDING_M)
+        mark(k, wall);
       return false;
     });
   }

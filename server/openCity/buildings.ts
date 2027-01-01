@@ -146,10 +146,12 @@ export function drawBuildings(
       const { top, estimated: unknown } = building.heights;
       const highest = Math.max(...own.map(({ heights }) => heights.top));
       if (coveredPart(building, own) >= COVERED && (unknown || highest >= top * TOO_LOW)) return;
-      // When the highest part ends at the height of the outline, the parts show the top of the building, and the
-      // outline shows only what is below it. In other cases that height is the main roof: the parts are a low wing,
-      // or a small room on the roof.
-      if (highest >= top * 0.9 && highest <= top + 1) {
+      // When a part ends at the height of the outline, the parts show the top of the building, and the outline shows
+      // only what is below it. A part that starts below the roof and goes above it is also such a top. In other cases
+      // that height is the main roof: the parts are a low wing, or a room or a mast on the roof.
+      const isTop = ({ heights }: Building): boolean =>
+        heights.top >= top * 0.9 && heights.min < top - 1 && (heights.top <= top + 1 || heights.min > 0);
+      if (own.some(isTop)) {
         const limit = Math.min(...own.map(({ heights: { min, top } }) => (min > 0 ? min : top)));
         building.heights.top = Math.min(top, limit);
       }

@@ -247,33 +247,39 @@ function settle(heights: number[], ends: number[], high: number[], graph: Edges)
   keep();
 }
 
-/** The height of the line between the two nearest ends, for each point with a road to two of them. */
+/**
+ * The height of the line between the ends, for each point of a bridge with two ends or more. Each point gets the
+ * average height of its neighbors, and a near neighbor counts more. Thus the deck is straight between two ends, and
+ * it has no step where roads come together.
+ */
 function linesBetween(ends: number[], heights: number[], graph: Edges): Map<number, number> {
   const isEnd = new Set(ends);
-  // For each point, the nearest ends and the length of the road to them.
-  const found = new Map<number, Map<number, number>>();
-  const queue = ends.map((end) => ({ index: end, end, meters: 0 }));
-  for (let i = 0; i < queue.length; i++) {
-    const { index, end, meters } = queue[i] as (typeof queue)[number];
-    if (isEnd.has(index) && index !== end) continue;
-    for (const [next, long] of graph[index] ?? []) {
-      const known = found.get(next) ?? new Map<number, number>();
-      found.set(next, known);
-      const total = meters + long;
-      const isNearer = total < (known.get(end) ?? Infinity) - 1e-6;
-      const others = [...known].filter(([other]) => other !== end).sort(([, a], [, b]) => a - b);
-      if (!isNearer || total >= (others[1]?.[1] ?? Infinity)) continue;
-      known.set(end, total);
-      if (others[1]) known.delete(others[1][0]);
-      queue.push({ index: next, end, meters: total });
-    }
-  }
   const lines = new Map<number, number>();
-  for (const [index, known] of found) {
-    const [a, b] = [...known];
-    if (isEnd.has(index) || !a || !b) continue;
-    const [from, to] = [heights[a[0]] as number, heights[b[0]] as number];
-    lines.set(index, (from * b[1] + to * a[1]) / (a[1] + b[1]));
+  for (const start of ends.flatMap((end) => (graph[end] ?? []).map(([next]) => next))) {
+    if (lines.has(start) || isEnd.has(start)) continue;
+    // The points that a road connects to the start, without a way through an end.
+    const points = new Set([start]);
+    const near = new Set<number>();
+    for (const index of points)
+      for (const [next] of graph[index] ?? []) (isEnd.has(next) ? near : points).add(next);
+    if (near.size < 2) continue;
+    for (const index of points) lines.set(index, heights[[...near][0] as number] as number);
+    // Each step goes farther than the average, so that a long bridge needs few steps.
+    const farther = 2 / (1 + Math.sin(Math.PI / (points.size + 1)));
+    for (let i = 0, change = 1; i < 5 * points.size + 20 && change > 1e-5; i++) {
+      change = 0;
+      for (const index of points) {
+        let [sum, all] = [0, 0];
+        for (const [next, long] of graph[index] ?? []) {
+          const weight = 1 / Math.max(long, 0.1);
+          sum += weight * (lines.get(next) ?? (heights[next] as number));
+          all += weight;
+        }
+        const old = lines.get(index) as number;
+        lines.set(index, old + farther * (sum / all - old));
+        change = Math.max(change, Math.abs(sum / all - old));
+      }
+    }
   }
   return lines;
 }
