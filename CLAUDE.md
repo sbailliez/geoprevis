@@ -17,3 +17,6 @@
 - The Google city stays out of the exported images by default. The server refuses it unless the local configuration permits it.
 - Before a commit, run `npm run check` and `npm run test:browser`.
 - `vite.config.ts` repairs a fault of Cesium with empty tiles. After an update of Cesium, the build stops if the repaired code changed. Run the browser tests: the test city contains the fault.
+- The documentation is in `docs/`. When you change a command, a field, a button or a limit, change its page in the same commit. A new page also goes in `README.md`, `docs/README.md` and `docs/llms.txt`.
+- After a change of the catalog, run `npm run docs:catalog`. After a change of the editor that is visible, run `npm run docs:images` and look at each picture.
+- The pictures show the fictional city of `scripts/demoCity.ts`, never the Google city or a real film.

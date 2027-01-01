@@ -1,0 +1,65 @@
+---
+title: "Shots and Cameras"
+---
+
+# Shots and Cameras
+
+A shot has a start camera (A), an optional end camera (B) and a length. The panel on the left shows only the current shot, in the order in which you work.
+
+![The editor with a helicopter that moves from A to B](../assets/editor.png)
+
+## Make a Shot
+
+1. Move the camera in the picture to the view that you want.
+2. Press the name of the shot at the top of the panel. The list of shots opens.
+3. Below the list, type a number and a description, then press **Make the shot**. The present view becomes camera A.
+
+The list has a search for numbers, descriptions and notes. The arrows **‹** and **›** go to the previous and the next shot.
+
+## Start and End
+
+Each card has its own buttons, so you cannot mix A and B.
+
+| You see                     | It means                                                      |
+| --------------------------- | ------------------------------------------------------------- |
+| **On screen**               | The picture shows the saved camera                            |
+| **View changed**, in yellow | You moved the camera and did not save it. Press **Save view** |
+| **Saved**                   | This camera is saved, and the picture shows something else    |
+| **No camera**               | The shot has no end camera. The camera stays at A             |
+
+Press a card to go to that moment. The selected card also sets which position of an object you change. See [Objects](objects.md#move-an-object).
+
+## Move the Camera
+
+| Input                           | Result                                  |
+| ------------------------------- | --------------------------------------- |
+| Drag                            | Look around                             |
+| Right-drag, Alt+drag, or scroll | Move                                    |
+| Shift+scroll                    | Change the height                       |
+| **W A S D**                     | Move at 60 m/s                          |
+| **Q** and **E**                 | Down and up at 30 m/s                   |
+| Arrow keys                      | Turn and tilt                           |
+| **Shift** with a key            | 5 times faster, or 2.5 times for a turn |
+
+The camera does not go below 1 m above the sea. For an exact value, use the fields in the panel:
+
+- **Height** is above sea level, in feet.
+- **Heading** is a compass direction. 0° is true north and 90° is east.
+- **Tilt** is 0° at the horizon. A negative value looks down.
+- **Lens** is for a sensor with a width of 36 mm. Use a button, or type a value from 4 to 1200 mm.
+
+The frame is always 16:9.
+
+## Play the Shot
+
+The timeline appears when the camera or an object has an end. Press **Play**, or drag the slider. The camera and the objects move at the same time.
+
+The panel on the picture shows the speed of the camera. It adds ⚠ above 80 mph, because a faster camera is usually an error.
+
+## Save and Undo
+
+The editor saves each change after less than a second. The word next to the project name shows the state.
+
+**Undo** is ⌘Z or Ctrl+Z, and **Redo** is ⇧⌘Z or Ctrl+Shift+Z. They take back up to 100 changes of the project since the page opened. They do not take back a move of the camera that you did not save.
+
+The project folder also keeps up to 10 older copies in `.history`. See [Project format](../reference/project-format.md#history).

@@ -1,0 +1,45 @@
+---
+title: "Development"
+---
+
+# Development
+
+## Commands
+
+| Command                              | Result                                                           |
+| ------------------------------------ | ---------------------------------------------------------------- |
+| `npm run check`                      | Types, lint, unit tests and build                                |
+| `npm run test:browser`               | Browser tests with a small local city. Run `npm run build` first |
+| `SOFTWARE_GL=1 npm run test:browser` | The same tests without a graphics card, as in CI                 |
+| `npm run format`                     | Formats the code                                                 |
+| `npm run docs:catalog`               | Writes the [object catalog](reference/catalog.md) from the code  |
+| `npm run docs:images`                | Takes the pictures of this documentation again                   |
+
+To also test the import on a real old project, set `GEOPREVIS_LEGACY_DIR` to its folder.
+
+The browser tests use the Chrome of your computer. No test sends a request to Google.
+
+## Folders
+
+| Folder                                        | Content                                             |
+| --------------------------------------------- | --------------------------------------------------- |
+| `src/core`                                    | File format, catalog, shapes, geography and physics |
+| `src/scene`                                   | Everything that uses Cesium                         |
+| `src/ui`                                      | The panel and the overlay                           |
+| `server`                                      | Command line, server and storage                    |
+| `tests/unit`, `tests/server`, `tests/browser` | The tests                                           |
+| `scripts`                                     | The tools that make parts of the documentation      |
+
+`CLAUDE.md` contains the rules of the code. Read it before a change. Node runs the TypeScript files directly, so use only syntax that Node can erase: no `enum` and no parameter properties.
+
+## Documentation
+
+- Each page starts with a `title`.
+- When you add, move or rename a page, update `README.md`, `docs/README.md` and `docs/llms.txt`. A test finds a missing page and a broken link.
+- When you change a command, a field, a button or a limit, change its page in the same commit.
+- The pictures show a fictional city from `scripts/demoCity.ts`. Do not use pictures of the Google city or of a real film project.
+- Look at each picture after `npm run docs:images`, before you commit it.
+
+## Continuous Integration
+
+GitHub Actions runs 3 jobs for each push to `main` and for each pull request: `check`, `browser`, and `secrets`, which looks for credentials in the complete history.

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="geoprevis">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#7dd3fc"/>
+    </linearGradient>
+    <clipPath id="frame"><rect x="40" y="64" width="176" height="128" rx="10"/></clipPath>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="#121620"/>
+  <g clip-path="url(#frame)">
+    <rect x="40" y="64" width="176" height="128" fill="url(#sky)"/>
+    <path fill="#1e293b" d="M40 150h22v-36h24v24h16V92h26v54h14v-32h24v40h18v-22h32v84H40z"/>
+    <path fill="#fbbf24" d="M50 126h6v6h-6zm20-2h6v6h-6zm0 14h6v6h-6zm40-34h6v6h-6zm0 14h6v6h-6zm0 14h6v6h-6zm42-6h6v6h-6zm0 14h6v6h-6zm38 6h6v6h-6z"/>
+  </g>
+  <path d="M70 168C102 128 142 166 186 92" fill="none" stroke="#a3e635" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 14"/>
+  <circle cx="70" cy="168" r="10" fill="#a3e635"/><circle cx="186" cy="92" r="10" fill="#f472b6"/>
+  <path d="M28 88V64a12 12 0 0 1 12-12h24M192 52h24a12 12 0 0 1 12 12v24M228 168v24a12 12 0 0 1-12 12h-24M64 204H40a12 12 0 0 1-12-12v-24" fill="none" stroke="#e8ecf4" stroke-width="9" stroke-linecap="round"/>
+</svg>

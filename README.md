@@ -1,109 +1,146 @@
-# geoprevis
+<div align="center">
+  <img src="docs/assets/icon.svg" alt="geoprevis" width="112" />
+  <h1>geoprevis</h1>
+  <p>
+    Frame storyboard shots in a real 3D city.<br />
+    Put objects of the correct size in the scene, move them from A to B, and know that the shot is possible.
+  </p>
+  <p>
+    <a href="#about">About</a> &middot;
+    <a href="#screenshots">Screenshots</a> &middot;
+    <a href="#why-geoprevis">Why geoprevis</a> &middot;
+    <a href="#install--quickstart">Install</a> &middot;
+    <a href="#roadmap--status">Roadmap</a> &middot;
+    <a href="#under-the-hood">Under the Hood</a> &middot;
+    <a href="#documentation">Docs</a>
+  </p>
+</div>
 
-Frame storyboard shots in a real 3D city. Put objects of the correct size in the scene, move the camera and the
-objects from A to B, and make sure that each movement is physically possible.
+## About
 
-geoprevis runs on your machine. A project is a folder with a `project.json` file.
+geoprevis is an editor for the step before the final picture. You fly through a real city, select a lens, and save the start and the end of each shot. Then you add people, cars, aircraft or ships from a catalog of 129 types, each with its true size.
 
-## Start
+It is for a director, a storyboard artist, or a person who makes images with AI and wants a reference that is correct. Each shot gives you clean images and a data file with the exact position, size, distance and speed of everything in the frame. geoprevis runs on your computer, and a project is a folder that belongs to you.
 
-Node 24 or later is necessary.
+## Screenshots
+
+The pictures show a small fictional city. With Google tiles, you work in the real one.
+
+<img src="docs/assets/editor.png" alt="The editor: the panel of the shot on the left, and a helicopter that moves from A to B above a city" width="100%" />
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/export-guide.jpg" alt="An avenue with a person, a bus, a fire engine and a taxi at their true size" width="100%" /><br />
+      <sub><b>True size</b> &mdash; a person, a bus, a fire engine and a taxi at street level, as an exported guide image.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/ships.jpg" alt="A tug, a ferry, an aircraft carrier and a container ship on a river" width="100%" /><br />
+      <sub><b>From a tug to an aircraft carrier</b> &mdash; the catalog has people, animals, vehicles, trains, aircraft and ships.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/gravity.png" alt="A person falls from a roof, and the panel shows the time and the speed of the impact" width="100%" /><br />
+      <sub><b>Gravity</b> &mdash; a fall shows its time and its impact speed. A movement that is not possible shows a warning.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/object-controls.png" alt="The compass that moves an object, with the height buttons and the distance of each click" width="80%" /><br />
+      <sub><b>Compass</b> &mdash; it turns with the camera, so each letter is where that direction is in the picture.</sub>
+    </td>
+  </tr>
+</table>
+
+## Why geoprevis
+
+- **Find errors before they cost time.** A helicopter that does not fit in the street is visible in the first minute, not in the last review.
+- **Use real lenses in real places.** The camera has a position, a height, a compass direction and a focal length. You can find the same view on location.
+- **Keep movements natural.** geoprevis compares each speed with a walk, a jog or a cruise. It calculates falls and jumps with gravity.
+- **Give exact facts to the next step.** The export contains the city alone, the guide with the objects, and a JSON file with the position of each object in the frame.
+- **Work without fear.** Each change is saved, undo takes back up to 100 steps, and the project folder keeps older copies.
+- **Keep control of your data.** There is no account. The server answers only on your computer, and the browser never gets your Google credential.
+
+## Install & Quickstart
+
+**Node 24 or later** is necessary.
 
 ```sh
+git clone https://github.com/sbailliez/geoprevis.git
+cd geoprevis
 npm ci
 npm run build
+```
+
+### Give Access to the City
+
+The city comes from Google Photorealistic 3D Tiles. Use an API key or your `gcloud` login:
+
+```sh
+export GEOPREVIS_GOOGLE_API_KEY=your-key
+# or
+gcloud auth login
+export GEOPREVIS_GOOGLE_PROJECT=your-project-id
+```
+
+Google bills each load of the page as one root request. You can also use [a local tileset](docs/features/city-tiles.md#a-local-tileset) and no Google account.
+
+### Make the First Shot
+
+```sh
 npm run geoprevis -- new ~/Documents/geoprevis/my-film
 npm run geoprevis -- open ~/Documents/geoprevis/my-film
 ```
 
-Then open the address that the terminal shows.
+1. Open the address that the terminal shows.
+2. Drag to look around, and use **W A S D** to move.
+3. Press the name of the shot at the top, type a number, and press **Make the shot**.
+4. Press **+ Add object**, select a type, and click in the picture.
+5. Select **Moves**, then move the object to its end with the compass.
+6. Press **Export shot**. The files are in the folder `exports` of the project.
 
-## Google tiles
+> [!NOTE]
+> Google does not permit saved images of its city. By default, an export with Google tiles contains only the objects. Read [the rules and the setting](docs/features/export.md#the-city-in-the-images).
 
-The city comes from Google Photorealistic 3D Tiles. Use one of these:
-
-- An API key: set `GEOPREVIS_GOOGLE_API_KEY`.
-- Your `gcloud` login: set `GEOPREVIS_GOOGLE_PROJECT` to the Google Cloud project that pays, and run
-  `gcloud auth login`.
-
-You can also put `googleApiKey` or `googleCloudProject` in `~/.config/geoprevis/config.json`. The browser never gets
-the credential. Google bills each load of the page as one root request.
-
-The page keeps up to 3 GB of tiles in memory. After a reload in the first 2 hours of a Google session, the tiles come
-from the cache of the browser.
-
-To use a local tileset, start with `open <folder> --tiles <folder with tileset.json>`.
-
-## Objects
-
-Press **Add object**, then search the list or select a category: people, animals, cars, trucks, buses, trains, civil and military aircraft, boats, ships
-and warships. Each type has its true size. Select it, then click in the scene. The pointer on a type shows its size, its
-usual speeds, its source and its estimates.
-
-The compass moves the object by the distance beside it. It turns with the camera: the top of the dial is the direction
-in which the camera looks. The position buttons change the moment that you select, A or B.
-
-**Undo** (⌘Z or Ctrl+Z) takes back each saved change of the project. It does not take back a move of the camera on the
-screen.
-
-## Movement and gravity
-
-The panel on the picture compares each object with the usual speeds of its type, such as walk, jog or cruise. A line
-with ⚠ tells you that a movement is not possible or not natural. Each object has one of these motions:
-
-| Button | In the file     | Path                                                                                                  |
-| ------ | --------------- | ----------------------------------------------------------------------------------------------------- |
-| Stays  | no end position | The object stays at A                                                                                 |
-| Moves  | `steady`        | Constant speed from A to B                                                                            |
-| Falls  | `fall`          | Fall from rest at A to the height of B, with air resistance when the object type has a terminal speed |
-| Jumps  | `arc`           | Jump or throw that goes from A to B in the time of the clip                                           |
-
-[docs/MOTION.md](docs/MOTION.md) gives the formulas, the speeds and their sources.
-
-## Export
-
-**Export shot** saves these files in the folder `exports` of the project. **Export all shots** does it for each shot.
-A new export replaces the files with the same names.
-
-| File                                             | Content                                                                      |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `<shot>_pov.jpg`, `<shot>_end_pov.jpg`           | The city alone, from camera A and camera B                                   |
-| `<shot>_start_guide.jpg`, `<shot>_end_guide.jpg` | The same view with the objects at A and at B                                 |
-| `<shot>_shot.json`                               | Cameras, lens, object sizes, positions in the frame, speeds and city credits |
-
-The images are 1920 × 1080. The export waits until the city is complete. At the Brooklyn Bridge, one
-shot takes approximately 30 seconds. If the city does not load, it
-saves no image of that shot and tells you the reason. To use a different folder, start with `open <folder> --export
-<folder>`.
-
-### City in the images
-
-With Google tiles, the export contains only the objects on a gray background. The
-[policies of Google](https://developers.google.com/maps/documentation/tile/policies) and its
-[usage rules](https://developers.google.com/maps/documentation/tile/usage-and-billing) do not permit saved images of the
-tiles or their use for machine learning. If you have the permission of Google, or if you accept the risk, add this to
-`~/.config/geoprevis/config.json` and start geoprevis again:
-
-```json
-{ "exportCityImage": true }
-```
-
-Each image with the city contains the credits of the data owners. A local tileset is always in the images.
-
-## Import from NYC 3D Scout
+### Test Your Installation
 
 ```sh
-npm run geoprevis -- import <old project folder> <new project folder>
+npm run check          # types, lint, unit tests and build
+npm run test:browser   # the editor in Chrome, with a small local city
 ```
 
-The import does not change the old folder.
+## Roadmap & Status
 
-## Work on the code
+| Feature                                                           |  Status  |
+| :---------------------------------------------------------------- | :------: |
+| Shots with start and end cameras, real lenses, playback           | &#x2705; |
+| Catalog of 129 types with true sizes, speeds and sources          | &#x2705; |
+| Gravity, jumps and speed warnings                                 | &#x2705; |
+| Real silhouettes for people, vehicles, trains, aircraft and ships | &#x2705; |
+| Export of images and data                                         | &#x2705; |
+| Undo, automatic save and history                                  | &#x2705; |
+| A form for your own types, and import of 3D models                | &#x23F3; |
+| Drag an object in the picture                                     | &#x23F3; |
+| Search for a place by its name                                    | &#x23F3; |
+| Better shapes for animals                                         | &#x23F3; |
 
-| Command                | Result                                                           |
-| ---------------------- | ---------------------------------------------------------------- |
-| `npm run check`        | Types, lint, unit tests and build                                |
-| `npm run test:browser` | Browser tests with a small local city. Run `npm run build` first |
-| `npm run format`       | Format the code                                                  |
+[Known limits](docs/LIMITS.md) tells you what geoprevis does not do.
 
-To also test the import on a real old project, set `GEOPREVIS_LEGACY_DIR` to its folder.
+## Under the Hood
+
+- **City:** [CesiumJS](https://cesium.com/platform/cesiumjs/) draws the 3D tiles. A small Node server adds the credential to each request and lets the browser use its cache after a reload.
+- **Core:** the file format, the catalog, the geography and the physics have no browser code. The server and the page use the same functions.
+- **Safe files:** the server writes a temporary file and renames it. A revision stops two windows that change the same project.
+- **Exact export:** the images have a fixed size and detail on each computer. A test compares the pixels with the position in the data file.
+- **Tests:** unit, server and browser tests run for each push, with no request to Google.
+
+[Architecture](docs/ARCHITECTURE.md) explains the details.
+
+## Documentation
+
+Start at the [documentation index](docs/README.md), or give [llms.txt](docs/llms.txt) to a program.
+
+- **Getting Started:** [What's geoprevis](docs/what-is-geoprevis.md) &middot; [Installation](docs/installation.md)
+- **Features:** [Shots and Cameras](docs/features/shots-and-cameras.md) &middot; [Objects](docs/features/objects.md) &middot; [Movement and Gravity](docs/features/movement-and-gravity.md) &middot; [Export](docs/features/export.md) &middot; [City Tiles](docs/features/city-tiles.md)
+- **Customize:** [Configuration](docs/customize/configuration.md) &middot; [Object Types](docs/customize/object-types.md)
+- **Reference:** [Command Line](docs/reference/cli.md) &middot; [Object Catalog](docs/reference/catalog.md) &middot; [Motion and Sources](docs/reference/motion.md) &middot; [Project Format](docs/reference/project-format.md) &middot; [Export Data](docs/reference/export-data.md) &middot; [Server API](docs/reference/server-api.md)
+- **Internals:** [Architecture](docs/ARCHITECTURE.md) &middot; [Known Limits](docs/LIMITS.md) &middot; [Development](docs/development.md)

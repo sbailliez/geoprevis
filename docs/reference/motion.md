@@ -1,7 +1,13 @@
-# Movement and gravity
+---
+title: "Motion and Sources"
+---
 
-People and animals are in `src/core/catalogLiving.ts`. The first vehicles are in `src/core/catalog.ts`. Trucks, buses, trains, aircraft, boats and ships are in
-`src/core/catalogVehicles.ts`. The formulas are in `src/core/motion.ts`.
+# Motion and Sources
+
+This page gives the formulas and the sources behind the [movement checks](../features/movement-and-gravity.md).
+
+People and animals are in `src/core/catalogLiving.ts`. The first vehicles are in `src/core/catalog.ts`. Trucks,
+buses, trains, aircraft, boats and ships are in `src/core/catalogVehicles.ts`. The formulas are in `src/core/motion.ts`.
 
 ## Gravity
 

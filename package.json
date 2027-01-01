@@ -18,6 +18,8 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "docs:catalog": "node scripts/docsCatalog.ts",
+    "docs:images": "npm run build && node scripts/docsImages.ts",
     "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },
   "dependencies": {

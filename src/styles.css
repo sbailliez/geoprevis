@@ -144,7 +144,8 @@ ul {
 }
 .switcher {
   position: sticky;
-  top: 0;
+  /* At 0, a part of a pixel stays open above it, and the text below shows there. */
+  top: -1px;
   z-index: 1;
   display: flex;
   gap: 4px;

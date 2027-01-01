@@ -1,0 +1,43 @@
+---
+title: "Export"
+---
+
+# Export
+
+**Export shot** saves the current shot. **Export all shots** saves each shot of the project. The files go to the folder `exports` of the project, or to the folder of `--export`. A new export replaces the files with the same names.
+
+|                        City alone                        |                                   Guide with the objects                                    |
+| :------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![The avenue without objects](../assets/export-city.jpg) | ![The same view with a person, a bus, a fire engine and a taxi](../assets/export-guide.jpg) |
+
+## Files
+
+| File                     | Content                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `<shot>_pov.jpg`         | The city alone from camera A                                                                     |
+| `<shot>_end_pov.jpg`     | The city alone from camera B, if the shot has one                                                |
+| `<shot>_start_guide.jpg` | The view at A with the objects                                                                   |
+| `<shot>_end_guide.jpg`   | The view at B with the objects, if something moves                                               |
+| `<shot>_shot.json`       | The cameras, the objects, their positions in the frame, their speeds and the credits of the city |
+
+The images are 1920 × 1080. They do not contain paths, labels or the panel. The city image and the guide have the same camera, so you can put one on the other. [Export data](../reference/export-data.md) explains the JSON file.
+
+## Time
+
+The export waits until the city is complete at a fixed level of detail. It does not depend on the setting **Detail** or on your screen. With Google tiles, a complex place such as the Brooklyn Bridge can take approximately 30 seconds for each shot.
+
+If a city does not load in 2 minutes, geoprevis saves no image of that shot, tells you the reason, and continues with the next shot. You can stop the export at any time.
+
+## The City in the Images
+
+With a local tileset, the city is always in the images.
+
+With Google tiles, the export contains only the objects on a gray background. The [policies of Google](https://developers.google.com/maps/documentation/tile/policies) and its [usage rules](https://developers.google.com/maps/documentation/tile/usage-and-billing) do not permit saved images of the tiles or their use for machine learning.
+
+If you have the permission of Google, or if you accept the risk, add this to `~/.config/geoprevis/config.json` and start geoprevis again:
+
+```json
+{ "exportCityImage": true }
+```
+
+Each image with the city then contains the credits of the data owners. Without this setting, the server refuses the city images, also when a different program sends them.

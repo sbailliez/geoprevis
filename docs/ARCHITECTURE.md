@@ -1,0 +1,61 @@
+---
+title: "Architecture"
+---
+
+# Architecture
+
+geoprevis has a small local server and one page. Both use the same core for the file format, the geography and the physics, so they cannot disagree.
+
+```text
+ +--------------------------- Browser -----------------------------+
+ |  src/ui             src/state.ts            src/scene           |
+ |  panels, lists  <-> AppState            <-> Cesium viewer       |
+ |  and overlay        project, view, undo     city, objects,      |
+ |                          |                  camera controls     |
+ |                     src/saver.ts            src/exporter.ts     |
+ +--------------------------|-------------------------|------------+
+                            | PUT /api/project        | PUT /api/export
+                            v                         v
+ +------------------- server/ on 127.0.0.1 ------------------------+
+ |  projectStore.ts         googleTiles.ts       exportFiles.ts    |
+ |  revision, history       adds credential      JPEG and JSON     |
+ +--------|------------------------|---------------------|---------+
+          v                        v                     v
+     project.json          tile.googleapis.com        exports/
+
+     src/core: model, catalog, shapes, camera, geo, motion, export data
+     (no DOM and no Cesium, used by the browser and the server)
+```
+
+## Rules
+
+- **One state.** `AppState` contains the project and the view. Each change calls the listeners one time in the next frame.
+- **One way to change.** All saved changes go through `AppState.edit`. It changes a copy and then replaces the project, so undo is a list of earlier projects.
+- **Cesium in one folder.** Only `src/scene` imports Cesium.
+- **SI units inside.** Values are in meters, seconds and degrees. Feet and mph exist only on the screen.
+
+## Save
+
+`Saver` waits 0.4 seconds after a change and then sends the complete project. One request is active at a time, and the last change wins. After a network error, it tries again after 5 seconds.
+
+`ProjectStore` compares the revision, checks the project, writes a temporary file and renames it. A crash thus cannot leave half a file. The revision is a hash of the file text, so a change from a text editor also counts.
+
+## City
+
+`GoogleTiles` sends the tile requests to Google and adds the credential. The address of each tile contains the session of its root file. The server gives the root file a tag with its time, so the browser can use its cache again after a reload for 2 hours.
+
+Cesium waits for some tiles that contain nothing, and then a large area stays coarse. `vite.config.ts` repairs this in the Cesium code during the build. If an update of Cesium changes that code, the build stops with a message.
+
+## Objects
+
+A type is data: a size, speeds and a list of parts. `solids.ts` makes closed solids from cross-sections, and `shapes*.ts` uses them for people, road vehicles, trains, aircraft and ships. `src/scene/objects.ts` draws opaque and transparent parts separately, and it draws a line only on sharp edges.
+
+## Export
+
+`src/scene/capture.ts` sets the scene to 1920 × 1080 with a fixed level of detail. It waits until no tile is missing, and takes the picture without the labels. Then it puts each setting back. `src/core/exportShot.ts` calculates the data. A browser test compares the pixels of the guide with the position in the data.
+
+## Security
+
+- The server listens only on `127.0.0.1` and checks the `Host`, `Origin` and `Sec-Fetch-Site` headers.
+- The credential stays in the server process. It is not in the page, in the project or in the exports.
+- An export can write only files with the permitted names, and only in the export folder.
