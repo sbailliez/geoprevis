@@ -102,3 +102,13 @@ it("follows a new number and a removal from a different program", () => {
   state.load({ ...project, shots: project.shots.filter((s) => s.id !== "3") });
   expect(state.shotId).toBe("4");
 });
+
+it("continues the flight to the selected shot when a different program changes another shot", () => {
+  state.shotFields = { open: () => true, close: () => undefined };
+  state.selectShot("2");
+  expect(state.flying).toBe(true);
+  const other = structuredClone(state.project);
+  for (const s of other.shots) if (s.id === "4") s.notes = "new";
+  state.load(other);
+  expect([state.shotId, state.flying]).toEqual(["2", true]);
+});

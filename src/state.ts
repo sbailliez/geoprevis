@@ -58,6 +58,7 @@ export class AppState {
   private projectListeners: ((project: Project) => void)[] = [];
   private scheduled = false;
   private motion = 0;
+  private flightTarget: CameraKey | undefined;
 
   constructor(project: Project) {
     this.project = project;
@@ -148,6 +149,7 @@ export class AppState {
     // If the shot is not there, the next one is the best choice.
     const at = this.project.shots.findIndex((s) => s.id === this.shotId);
     const open = previous && this.shotFields.open();
+    const target = this.flying ? this.flightTarget : undefined;
     const keep = !open
       ? undefined
       : project.shots.some((s) => s.id === previous.id)
@@ -156,6 +158,8 @@ export class AppState {
     this.travel({ project, shotId: (project.shots[at] ?? project.shots.at(-1))?.id }, false, keep);
     if (open && !keep) this.shotFields.close(previous.id);
     const { shot } = this;
+    // The new project stopped the flight. Without this, the camera stays in the middle.
+    if (target && shot && !this.flying && shot.id === (keep ?? previous?.id)) this.flyTo(target);
     if (!shot || shot.id !== previous?.id) return;
     if (!sameView(shot.cameraStart, previous.cameraStart)) this.selectShot(shot.id);
     const added = shot.objects.find((o) => !objectIds.has(o.id));
@@ -350,6 +354,7 @@ export class AppState {
   private flyTo(target: CameraKey): void {
     const cameraStart = this.view;
     this.flying = true;
+    this.flightTarget = target;
     this.animate(FLY_MS, (fraction) => {
       this.view = cameraAt({ cameraStart, cameraEnd: target }, fraction ** 2 * (3 - 2 * fraction));
       this.notify();

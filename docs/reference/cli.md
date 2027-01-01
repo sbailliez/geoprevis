@@ -61,7 +61,7 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 | `--seconds`, `--name`, `--notes` | Length of the clip and texts. A new shot has 4 seconds |
 | `--rename <new id>` | Gives the shot a new ID. Exported files keep the old ID |
 | `--copy <new id>` | Makes a complete copy after the shot. The other options and the answer are then for the copy |
-| `--position <number>` | Place of the shot in the list, from 1 |
+| `--position <number>` | Place of the shot in the list, from 1. Do not use it with `--remove` |
 | `--remove` | Removes the shot. Use only one of `--remove`, `--rename` and `--copy` |
 
 ### Options of `object`
