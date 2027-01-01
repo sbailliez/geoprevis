@@ -1,11 +1,11 @@
 import type { GeoPoint } from "./core/geo.ts";
-import { exportShots, type ServerStatus } from "./exporter.ts";
+import { type ExportResult, exportShots, type ServerStatus } from "./exporter.ts";
 import type { Scene } from "./scene/scene.ts";
 import type { AppState } from "./state.ts";
 
 /** The functions that the command line calls in its hidden browser. */
 export interface Automation {
-  render(ids: string[], withCity: boolean): Promise<{ files: string[]; problems: string[] }>;
+  render(ids: string[], withCity: boolean): Promise<ExportResult>;
   surfaceHeights(points: Pick<GeoPoint, "lat" | "lon">[]): Promise<(number | null)[]>;
   cityError(): string;
 }

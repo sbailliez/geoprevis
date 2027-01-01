@@ -15,6 +15,15 @@ This page tells you what geoprevis does not do, or does only in part.
 | The light does not change                | There is no night, rain or sun position                           | Write the light in the notes of the shot                                            |
 | The highest surface counts as the ground | Below a bridge, a roof or a tree, **Put on surface** uses the top | Set the height by hand                                                              |
 
+## Visible Part of an Object
+
+| Limit | Result | What you can do |
+| --- | --- | --- |
+| geoprevis does not measure in the Google city | The data and the report have no `visiblePercent`. Google permits its tiles only for a picture | Look at the shot in the editor, or use a local tileset |
+| geoprevis measures only at A and B | No warning tells you that a building hides an object between A and B. Each more position waits until the city is complete again | Play the shot in the editor |
+| One pixel of the image is the smallest part | The value of an object with few pixels is approximate. An object less than 1 pixel wide can have no value | Use a longer lens, or move the camera |
+| A transparent part of the city counts as solid | An object behind glass counts as hidden | Look at the image |
+
 ## Objects
 
 | Limit                                            | Result                                                               | What you can do                                               |
@@ -42,6 +51,6 @@ This page tells you what geoprevis does not do, or does only in part.
 | ------------------------------------------------------------ | ------------------------------------------------------------------ |
 | The frame format belongs to the project                      | All shots have the same format. Use 2 projects for 2 formats       |
 | You cannot rename, copy, sort or remove a shot in the editor | Edit `project.json`. The command `shot --remove` removes a shot    |
-| `check` and the warnings do not know the buildings. An object can be in the frame and behind a building | Look at the shot in the editor |
+| `check` and the editor do not know if a building hides an object. An object can be in the frame and behind a building | Look at the shot in the editor, or export it with a local tileset to get [the visible part](features/export.md#the-visible-part-of-an-object) |
 | Undo starts again after a reload                             | Use a copy from [the history](reference/project-format.md#history) |
 | There is no search for an address                            | Fly there, or give the coordinates to the command `shot`           |

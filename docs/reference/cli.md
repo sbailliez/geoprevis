@@ -43,7 +43,7 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 | `types [words]` | The object types that have each word in their name, category or tags, with their size and speeds. `--project <folder>` includes the types of a project |
 | `check <folder>` | The facts and the warnings of each shot. It does not load the city |
 | `frame <folder> [format]` | Changes the frame of all shots to `16:9`, `9:16`, `2.39:1`, `1:1` or `4:5`. Without a format, it only shows the frame |
-| `render <folder>` | The same files as **Export**. `--no-city` draws only the objects |
+| `render <folder>` | The same files as **Export**, and the visible part of each object with a local tileset. `--no-city` draws only the objects |
 | `surface <folder> <shot> <forward,right>...` | The height of the city at one or more positions from camera A. It changes nothing |
 | `shot <folder> <shot>` | Makes a shot, or changes the options that you give |
 | `object <folder> <shot> <type>` | Adds an object. With the ID of an object in place of a type, it changes that object |
@@ -92,7 +92,19 @@ npm run -s geoprevis -- object my-film 1A aw139 --at 120,-40,40 --speed 60kn --d
 | Field | Content |
 | --- | --- |
 | `warnings` | The problems of the shot as text |
+| `visibilityNote` | Why the facts do not tell if a building hides an object. `frame.visible` tells only that the object is in the frame |
 | `objects[].track` | At 5 times of the clip: the center of the object in the frame, and `inFramePercent`, the part of the object in the frame |
+
+`render --json` gives:
+
+| Field | Content |
+| --- | --- |
+| `city` | The city of the images: `local`, `google`, or `false` without a city |
+| `files` | The saved files |
+| `visibility` | For each shot and each moment, the [`visiblePercent`](export-data.md#moments) of each object |
+| `visibilityNote` | Why `visibility` is empty: the Google city, or no city |
+| `warnings` | One line for each object with less than 30 % visible |
+| `problems` | The shots that failed, and the tiles that failed |
 
 ## Correct a Generated Clip
 
@@ -104,4 +116,4 @@ npm run retime -- --help
 
 ## Exit Code
 
-The exit code is 0 after a success and 1 after an error. A `render` with a problem in a shot also gives 1. A warning of `check` gives 0. The error text goes to the error output.
+The exit code is 0 after a success and 1 after an error. A `render` with a problem in a shot also gives 1. A warning gives 0. The error text goes to the error output.

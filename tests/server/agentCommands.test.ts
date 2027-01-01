@@ -69,6 +69,9 @@ it("warns about an object outside the frame and about a roof", async () => {
   expect(roof).toContain("bus-1: its height changes by 30 m");
   const checked = JSON.parse(await geoprevis("check", dir, "--json"));
   expect(checked.shots[0].warnings.length).toBeGreaterThan(1);
+  // The command does not know the city, so it says that a building can hide an object.
+  expect(checked.shots[0].visibilityNote).toContain("the city is not loaded");
+  expect(await geoprevis("check", dir)).toContain("did not measure if the city hides an object");
 });
 
 it("tells where an object is between A and B", async () => {

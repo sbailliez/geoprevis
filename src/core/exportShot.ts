@@ -5,6 +5,7 @@ import { FRAMES, type FrameFormat } from "./frame.ts";
 import { aboveSeaLevelM, distanceM } from "./geo.ts";
 import type { ObjectDefinition, Shot } from "./model.ts";
 import { describeMotion, placementAt } from "./motion.ts";
+import { notMeasured } from "./visibility.ts";
 
 /** One moment of the shot: A at t = 0 or B at t = 1. */
 export interface ExportMoment {
@@ -12,6 +13,8 @@ export interface ExportMoment {
   t: 0 | 1;
   cityFile?: string;
   guideFile?: string;
+  /** The visible part of each object of the shot, if geoprevis measured it. */
+  visiblePercent?: (number | null)[];
 }
 
 const EXPORT_FILE =
@@ -87,6 +90,7 @@ export function exportData(
 ) {
   const { widthPx, heightPx, sensorWidthMm } = FRAMES[frame];
   const speed = (meters: number): number => round(meters / shot.clipSeconds, 2);
+  const visibilityNote = shot.objects.length ? notMeasured(city) : undefined;
   return {
     schemaVersion: 1,
     exportedAt,
@@ -96,8 +100,9 @@ export function exportData(
     clipSeconds: shot.clipSeconds,
     image: { widthPx, heightPx, sensorWidthMm },
     city,
+    ...(visibilityNote && { visibilityNote }),
     ...(shot.cameraEnd && { cameraSpeedMps: speed(distanceM(shot.cameraStart, shot.cameraEnd)) }),
-    moments: moments.map(({ name, t, cityFile, guideFile }) => {
+    moments: moments.map(({ name, t, cityFile, guideFile, visiblePercent }) => {
       const camera = cameraAt(shot, t);
       return {
         name,
@@ -109,7 +114,7 @@ export function exportData(
           aboveSeaLevelM: round(aboveSeaLevelM(camera), 2),
           horizontalFovDegrees: round(toDegrees(horizontalFov(camera.lensMm, frame)), 2),
         },
-        objects: shot.objects.map((object) => {
+        objects: shot.objects.map((object, i) => {
           const { definition } = definitionFor(object, definitions);
           const place = placementAt(object, t, shot.clipSeconds, definition.terminalMps);
           const at = projectObject(camera, place, object.sizeM, frame);
@@ -123,8 +128,10 @@ export function exportData(
               widthPercent: round(at.widthPercent, 2),
               heightPercent: round(at.heightPercent, 2),
               distanceM: round(at.distanceM, 2),
+              /** A part of the box is in the frame. It does not tell if a building hides the object. */
               visible: inFrame(at),
             },
+            ...(visiblePercent && { visiblePercent: visiblePercent[i] ?? null }),
           };
         }),
       };

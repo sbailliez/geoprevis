@@ -39,6 +39,7 @@ export function shotReport(shot: Shot, project: Project) {
     cameraSpeedMps: data.cameraSpeedMps,
     moments: data.moments.map(({ name, seconds, camera, objects }) => ({ name, seconds, camera, objects })),
     objects: data.objects.map((object) => ({ ...object, track: tracks.get(object.id) ?? [] })),
+    ...(data.visibilityNote && { visibilityNote: data.visibilityNote }),
     warnings,
   };
 }

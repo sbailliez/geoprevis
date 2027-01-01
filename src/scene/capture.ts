@@ -1,6 +1,8 @@
 import { type Cesium3DTileset, Color, type Viewer } from "cesium";
 import { FRAMES, type FrameFormat } from "../core/frame.ts";
 import type { Shot } from "../core/model.ts";
+import type { VisibleObject } from "./objects.ts";
+import { measureVisible } from "./visibility.ts";
 
 /**
  * Permitted error of the tiles in pixels of the saved image. At the Brooklyn Bridge, 16 makes 2,500 requests for a
@@ -23,6 +25,8 @@ export interface CaptureCamera {
     signal: AbortSignal,
   ): Promise<void>;
   take(withObjects: boolean): HTMLCanvasElement;
+  /** The visible part of each object of the shot, in percent. Ask `notMeasured` first. */
+  measure(onProgress: (text: string) => void, signal: AbortSignal): Promise<(number | null)[]>;
 }
 
 /**
@@ -34,6 +38,7 @@ export async function captureWith(
   frame: HTMLElement,
   tileset: Cesium3DTileset | undefined,
   pose: (shot: Shot, t: number, withObjects: boolean) => void,
+  objectsAt: (shot: Shot, t: number) => VisibleObject[],
   pending: () => number,
   work: (camera: CaptureCamera) => Promise<void>,
   format: FrameFormat,
@@ -93,6 +98,18 @@ export async function captureWith(
       picture.height = heightPx;
       picture.getContext("2d")?.drawImage(scene.canvas, 0, 0, widthPx, heightPx);
       return picture;
+    },
+    async measure(onProgress, signal) {
+      if (!current) throw new Error("the camera has no position");
+      if (!tileset?.show) throw new Error("the city is not loaded");
+      pose(current.shot, current.t, false);
+      const objects = objectsAt(current.shot, current.t);
+      return measureVisible(scene, tileset, objects, render, async (i) => {
+        onProgress(`measures object ${i + 1} of ${objects.length}`);
+        // Without this, a click on Stop has no effect before the last object.
+        await new Promise((resolve) => setTimeout(resolve));
+        signal.throwIfAborted();
+      });
     },
   };
 

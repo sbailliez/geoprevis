@@ -37,7 +37,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 5. **Move the camera**, if it moves: `geoprevis shot <folder> 1A --end 5,0,0 --end-pitch -4`.
 6. **Read the answer of each command.** It gives the position in the frame, the distance, the speed and each `WARNING`. Repair each warning, or tell the user why it is correct.
 7. **Look at the objects:** `geoprevis render <folder> --shot 1A --no-city --export <folder>/preview --json`, then open the guide images.
-8. **Export:** `geoprevis render <folder> --shot 1A --json`.
+8. **Export:** `geoprevis render <folder> --shot 1A --json`. With a local city, read `visibility` and `warnings`: they tell you when a building or another object hides an object at A or B. Repair it, or tell the user.
 9. Tell the user the files, the lens, the speeds and the warnings that stay. Ask the user to look at the shot in the editor: `geoprevis open <folder>`.
 
 ## Rules for the Values
@@ -56,7 +56,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 
 ## Limits
 
-- **Only `surface` and a city image know the buildings.** The facts can say that an object is visible when a building hides it. With a local city, open the city images. With the Google city, ask the user to look.
+- **`check`, `shot` and `object` do not know the buildings.** `frame.visible` means only "in the frame". With a local city, `render` gives `visiblePercent` at A and B, but not between them. With the Google city, `visibilityNote` tells you that nothing was measured: ask the user to look.
 - Each command with `surface`, and each `render` with the Google city, makes 1 root request that Google bills. Put the values of one object in one command. For a local city, add `--tiles <folder>` to `surface`, `shot`, `object` and `render`. A sample project needs no `--tiles`.
 - The commands `surface` and `render`, and each height with `surface`, start Chrome and a server on `127.0.0.1`. A sandbox can stop them. Ask for permission for this command. Do not calculate the height in a different way.
 - Do not open the editor in a browser to move objects. The commands are exact.

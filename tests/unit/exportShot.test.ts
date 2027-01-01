@@ -86,6 +86,25 @@ describe("export data", () => {
     expect(data(s).moments[0]?.objects[0]?.frame?.visible).toBe(true);
   });
 
+  it("gives the measured visible part, or the reason why there is none", () => {
+    const s = shot();
+    const definitions = allDefinitions(emptyProject("x"));
+    const moments = exportMoments(s, true).map((moment) => ({ ...moment, visiblePercent: [40] }));
+    const measured = exportData(s, definitions, moments, city, "", "16:9");
+    expect(measured.moments[0]?.objects[0]?.visiblePercent).toBe(40);
+    expect(measured).not.toHaveProperty("visibilityNote");
+    const google = exportData(
+      s,
+      definitions,
+      exportMoments(s, true),
+      { ...city, source: "google" },
+      "",
+      "16:9",
+    );
+    expect(google.moments[0]?.objects[0]).not.toHaveProperty("visiblePercent");
+    expect(google.visibilityNote).toContain("Google does not permit");
+  });
+
   it("tells when an object is outside the frame or behind the camera", () => {
     const at = (north: number, east: number) => {
       const place = { ...moveBy(camera, north, east), yaw: 0 };

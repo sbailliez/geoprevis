@@ -62,6 +62,8 @@ A type is data: a size, speeds and a list of parts. `solids.ts` makes closed sol
 
 `src/scene/capture.ts` sets the scene to the size of the frame format with a fixed level of detail. `src/core/frame.ts` has the sizes. It waits until no tile is missing, and takes the picture without the labels. Then it puts each setting back. `src/core/exportShot.ts` calculates the data. A browser test compares the pixels of the guide with the position in the data.
 
+`src/scene/visibility.ts` measures the visible part of each object after the pictures of a moment. It draws the object in one flat color, first alone and then with the city and the other objects, and it counts the pixels. It uses its own shapes, so the shapes of the pictures do not change. `notMeasured` in `src/core/visibility.ts` is the only place that permits a measurement, and it never permits one in the Google city.
+
 ## Commands for Agents
 
 `server/agentCommands.ts` changes the project with `ProjectStore`, as the server does. `src/core/relative.ts` changes meters from the camera into a position, and `src/core/report.ts` calculates the facts and warnings. For the surface of the city and for `render`, `server/hiddenBrowser.ts` starts a temporary server and opens the page in Chrome without a window. The page then gives its functions in `src/automation.ts` to the command.

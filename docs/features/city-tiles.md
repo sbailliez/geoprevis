@@ -35,7 +35,7 @@ The export always uses its own level of detail.
 npm run geoprevis -- open ~/Documents/geoprevis/my-film --tiles ~/tiles/my-city
 ```
 
-The folder must contain a `tileset.json` file in the [3D Tiles](https://www.ogc.org/standards/3dtiles/) format. The tileset must have its true position on the earth. geoprevis then sends no request to Google, and the exported images always contain the city.
+The folder must contain a `tileset.json` file in the [3D Tiles](https://www.ogc.org/standards/3dtiles/) format. The tileset must have its true position on the earth. geoprevis then sends no request to Google, and the exported images always contain the city. The export also tells you [when a building hides an object](export.md#the-visible-part-of-an-object).
 
 ## The Fictional City of the Sample
 

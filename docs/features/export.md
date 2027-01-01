@@ -32,6 +32,22 @@ The export waits until the city is complete at a fixed level of detail. It does 
 
 If a city does not load in 2 minutes, geoprevis saves no image of that shot, tells you the reason, and continues with the next shot. You can stop the export at any time.
 
+## The Visible Part of an Object
+
+With a local tileset, the export measures how much of each object the image shows at A and at B. The result is below the export buttons, in the answer of `render`, and in the data file as [`visiblePercent`](../reference/export-data.md#moments).
+
+geoprevis gives a warning when less than 30 % of the object is visible:
+
+```text
+1A at B: the city or another object hides 96 % of the part of City bus (bus-1) that is in the frame
+```
+
+An object that goes past a corner or a tree often shows only half of itself, and the image still tells what it is. With less than a third, it usually does not.
+
+The measurement adds approximately 15 to 90 ms for one object at each position, and approximately 0.4 to 0.5 seconds for 20 objects. These times are from a computer with a graphics card and a small test city. Without a graphics card, one object can add 1 second at each position.
+
+With Google tiles, geoprevis does not measure, also when `exportCityImage` is on. Google permits its tiles only for a picture that a person looks at, and not for an analysis. Look at the shot in the editor.
+
 ## The City in the Images
 
 With a local tileset, the city is always in the images.

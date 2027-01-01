@@ -147,13 +147,14 @@ export class Scene {
   async capture(work: (camera: CaptureCamera) => Promise<void>, format: FrameFormat): Promise<void> {
     if (this.capturing) throw new Error("An export runs now");
     this.capturing = true;
+    const objectsAt = (shot: Shot, t: number) => this.objectsOf(shot, t).filter((object) => !object.ghost);
     const pose = (shot: Shot, t: number, withObjects: boolean): void => {
       this.pointCamera(cameraAt(shot, t));
-      this.objects.show(withObjects ? this.objectsOf(shot, t).filter((object) => !object.ghost) : []);
+      this.objects.show(withObjects ? objectsAt(shot, t) : []);
     };
     try {
       const pending = (): number => this.tiles.pending;
-      await captureWith(this.viewer, this.frame, this.tileset, pose, pending, work, format);
+      await captureWith(this.viewer, this.frame, this.tileset, pose, objectsAt, pending, work, format);
     } finally {
       this.capturing = false;
       this.fitFrame();
