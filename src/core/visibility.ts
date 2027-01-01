@@ -2,7 +2,7 @@
 export interface ObjectVisibility {
   id: string;
   label: string;
-  /** It is null when no part of the object is in the picture. */
+  /** It is null when the object is outside the frame, or too small for one pixel. */
   visiblePercent: number | null;
 }
 
@@ -48,7 +48,7 @@ export const visibilityLines = ({ visibility, visibilityNote }: VisibilityReport
   ...visibility.map(({ shot, moment, objects }) => {
     const parts = objects.map((object) =>
       object.visiblePercent === null
-        ? `${nameOf(object)} is not in the picture`
+        ? `${nameOf(object)} is outside the frame or too small to measure`
         : `${nameOf(object)} ${object.visiblePercent} %`,
     );
     return `${shot} at ${moment}, visible: ${parts.join(", ")}`;

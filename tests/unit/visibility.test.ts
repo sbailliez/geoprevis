@@ -30,7 +30,7 @@ describe("text about the visible part", () => {
     const lines = (visiblePercent: number | null, label?: string) =>
       visibilityLines({ visibility: at(visiblePercent, label), warnings: [] });
     expect(lines(45)).toEqual(["1A at B, visible: City bus (bus-1) 45 %"]);
-    expect(lines(null, "bus-1")).toEqual(["1A at B, visible: bus-1 is not in the picture"]);
+    expect(lines(null, "bus-1")).toEqual(["1A at B, visible: bus-1 is outside the frame or too small to measure"]);
     expect(visibilityLines({ visibility: [], visibilityNote: "No city.", warnings: [] })).toEqual([
       "No city.",
     ]);

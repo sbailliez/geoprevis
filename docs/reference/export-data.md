@@ -46,7 +46,7 @@ The `frame` tells you where the object is in the image:
 - Only the part in the frame counts. An object that is half outside the frame, with nothing in front of it, has 100.
 - The city and the other objects can hide the object. The ground is part of the city, so a part below the surface is hidden.
 - A transparent part, such as a turning rotor, counts as a part of its object. It does not hide a different object.
-- It is `null` when no pixel of the image can show the object, for example outside the frame.
+- It is `null` when geoprevis finds no pixel of the object. The object is then outside the frame, or so small that it is less than approximately 1 pixel wide. Such a small object can still be a faint mark in the image.
 - It is absent when geoprevis did not measure. `visibilityNote` then gives the reason.
 
 To convert to pixels, multiply `xPercent` by 19.2 and `yPercent` by 10.8.

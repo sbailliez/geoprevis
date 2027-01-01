@@ -21,7 +21,7 @@ This page tells you what geoprevis does not do, or does only in part.
 | --- | --- | --- |
 | geoprevis does not measure in the Google city | The data and the report have no `visiblePercent`. Google permits its tiles only for a picture | Look at the shot in the editor, or use a local tileset |
 | geoprevis measures only at A and B | No warning tells you that a building hides an object between A and B. Each more position waits until the city is complete again | Play the shot in the editor |
-| One pixel of the image is the smallest part | The value of an object with few pixels is approximate | Use a longer lens, or move the camera |
+| One pixel of the image is the smallest part | The value of an object with few pixels is approximate. An object less than 1 pixel wide can have no value | Use a longer lens, or move the camera |
 | A transparent part of the city counts as solid | An object behind glass counts as hidden | Look at the image |
 
 ## Objects
