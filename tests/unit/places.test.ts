@@ -33,7 +33,7 @@ describe("the view of a place", () => {
     const next = viewOfPlace(view, place, above, { placeM: 1600, cameraM: 1590 });
     expect(next.heightM).toBe(1700);
     expect([next.heading, next.lensMm]).toEqual([75, 35]);
-    const center = projectPoint(next, toEarthCentered({ ...place, heightM: 1600 }));
+    const center = projectPoint(next, toEarthCentered({ ...place, heightM: 1600 }), "9:16");
     expect(center?.x).toBeCloseTo(0.5, 2);
     expect(center?.y).toBeCloseTo(0.5, 2);
   });
@@ -43,7 +43,7 @@ describe("the view of a place", () => {
     expect(heightAbovePlace(view, null)).toBeCloseTo(110 - seaLevelM(view), 6);
     const next = viewOfPlace(view, place, 100, { placeM: 10, cameraM: 400 });
     expect(next.heightM).toBe(430);
-    const center = projectPoint(next, toEarthCentered({ ...place, heightM: 10 }));
+    const center = projectPoint(next, toEarthCentered({ ...place, heightM: 10 }), "16:9");
     expect(center?.y).toBeCloseTo(0.5, 2);
   });
 });

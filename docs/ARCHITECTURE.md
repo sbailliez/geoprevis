@@ -48,6 +48,12 @@ geoprevis has a small local server and one page. Both use the same core for the 
 
 Cesium waits for some tiles that contain nothing, and then a large area stays coarse. `vite.config.ts` repairs this in the Cesium code during the build. If an update of Cesium changes that code, the build stops with a message.
 
+`server/sampleProject.ts` makes the sample project, and `server/demoCity.ts` calculates its city. The files of the city are not in the repository.
+
+## Page
+
+`npm run build` writes a hash of the source into `dist/source.txt`. `server/pageBuild.ts` compares it at each start and builds the page again if it is different. The new page replaces the old one only after a complete build.
+
 ## Objects
 
 A type is data: a size, speeds and a list of parts. `solids.ts` makes closed solids from cross-sections, and `shapes*.ts` uses them for people, road vehicles, trains, aircraft and ships. `src/scene/objects.ts` draws opaque and transparent parts separately, and it draws a line only on sharp edges.
@@ -58,9 +64,15 @@ A type is data: a size, speeds and a list of parts. `solids.ts` makes closed sol
 
 From `AppState.hold` to `AppState.release`, a change is only on the screen. Thus a drag is one undo step and one save.
 
+## Movement
+
+`placementAt` in `src/core/motion.ts` gives the position of an object at each time. The editor, the export, the report and the commands all use it. `src/core/path.ts` makes the curve of a path with points and keeps it until a point changes. `src/core/easing.ts` has the slow start and stop, and `src/core/editPath.ts` changes a path.
+
 ## Export
 
-`src/scene/capture.ts` sets the scene to 1920 × 1080 with a fixed level of detail. It waits until no tile is missing, and takes the picture without the labels. Then it puts each setting back. `src/core/exportShot.ts` calculates the data. A browser test compares the pixels of the guide with the position in the data.
+`src/scene/capture.ts` sets the scene to the size of the frame format with a fixed level of detail. `src/core/frame.ts` has the sizes. It waits until no tile is missing, and takes the picture without the labels. Then it puts each setting back. `src/core/exportShot.ts` calculates the data. A browser test compares the pixels of the guide with the position in the data.
+
+`src/scene/visibility.ts` measures the visible part of each object after the pictures of a moment. It draws the object in one flat color, first alone and then with the city and the other objects, and it counts the pixels. It uses its own shapes, so the shapes of the pictures do not change. `notMeasured` in `src/core/visibility.ts` is the only place that permits a measurement, and it never permits one in the Google city.
 
 ## Commands for Agents
 

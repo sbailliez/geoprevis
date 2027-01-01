@@ -1,5 +1,6 @@
 import { cameraAt, projectObject, sameView } from "../core/camera.ts";
 import { allDefinitions, definitionFor } from "../core/catalog.ts";
+import { frameOf } from "../core/frame.ts";
 import { aboveSeaLevelM, distanceM, type GeoPoint } from "../core/geo.ts";
 import { describeMotion, describeSupport, placementAt } from "../core/motion.ts";
 import { metersPerSecondToMph, metersToFeet } from "../core/units.ts";
@@ -41,7 +42,7 @@ export function readout(state: AppState, surfaceHeight: Scene["surfaceHeight"]):
       if (surface !== undefined) notes.push(describeSupport(place.heightM, surface));
     }
     for (const { text, warning } of notes) lines.push(`${warning ? "⚠ " : ""}${object.label}: ${text}`);
-    const p = projectObject(view, place, object.sizeM);
+    const p = projectObject(view, place, object.sizeM, frameOf(state.project));
     lines.push(
       p
         ? `${object.label}: x ${p.xPercent.toFixed(0)} % · y ${p.yPercent.toFixed(0)} % · ${p.widthPercent.toFixed(1)} % × ${p.heightPercent.toFixed(1)} % · ${p.distanceM.toFixed(0)} m`

@@ -7,6 +7,7 @@ title: "What's geoprevis"
 geoprevis is a local editor for storyboard shots. You put a camera in a real 3D city, add objects of the correct size, and move both from a start to an end. The result is a set of reference images and a data file for the person or the program that makes the final picture.
 
 ```sh
+npm run geoprevis -- sample                                # 3 shots in a fictional city
 npm run geoprevis -- new ~/Documents/geoprevis/my-film
 npm run geoprevis -- open ~/Documents/geoprevis/my-film
 ```

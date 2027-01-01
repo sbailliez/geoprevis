@@ -11,11 +11,11 @@ For an index that a program can read, see [llms.txt](llms.txt).
 ## Getting Started
 
 - [What's geoprevis](what-is-geoprevis.md): What the editor is for, the words that it uses, and what it does not do.
-- [Installation](installation.md): Node, the build, access to the city, the first project, the import, and common problems.
+- [Installation](installation.md): Node, the sample project, access to the city, the first project, the import, and common problems.
 
 ## Features
 
-- [Shots and Cameras](features/shots-and-cameras.md): Make a shot, save the cameras A and B, move the camera, find a place, play the shot, and use undo.
+- [Shots and Cameras](features/shots-and-cameras.md): Make a shot, rename, copy, sort and remove shots, save the cameras A and B, move the camera, find a place, select the frame, play the shot, and use undo.
 - [Objects](features/objects.md): Add an object, drag it in the picture or move it with the compass, and put it on the ground.
 - [Movement and Gravity](features/movement-and-gravity.md): The four motions, the speed comparison, and the meaning of each warning.
 - [Export](features/export.md): The images and the data of each shot, and the rules for the Google city.

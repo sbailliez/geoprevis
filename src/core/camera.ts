@@ -1,4 +1,5 @@
 import { lerp, lerpDegrees, toDegrees, toRadians } from "./angles.ts";
+import { FRAMES, type FrameFormat, LONG_SIDE_MM } from "./frame.ts";
 import {
   dot,
   type GeoPoint,
@@ -8,17 +9,15 @@ import {
   toEarthCentered,
   type Vec3,
 } from "./geo.ts";
-import {
-  type CameraKey,
-  FRAME_ASPECT,
-  type Placement,
-  SENSOR_WIDTH_MM,
-  type Shot,
-  type Size,
-} from "./model.ts";
+import type { CameraKey, Placement, Shot, Size } from "./model.ts";
 
-/** The horizontal angle of view. The frame is always wider than it is high. */
-export const horizontalFov = (lensMm: number): number => 2 * Math.atan(SENSOR_WIDTH_MM / (2 * lensMm));
+const fov = (sideMm: number, lensMm: number): number => 2 * Math.atan(sideMm / (2 * lensMm));
+
+/** The angle of view of the long side of the frame. It is vertical when the frame is higher than it is wide. */
+export const longSideFov = (lensMm: number): number => fov(LONG_SIDE_MM, lensMm);
+
+export const horizontalFov = (lensMm: number, frame: FrameFormat): number =>
+  fov(FRAMES[frame].sensorWidthMm, lensMm);
 
 export function cameraAt(shot: Pick<Shot, "cameraStart" | "cameraEnd">, t: number): CameraKey {
   const { cameraStart: a, cameraEnd: b } = shot;
@@ -79,19 +78,20 @@ export interface FramePosition {
 export function projectPoint(
   camera: CameraKey,
   point: Vec3,
+  frame: FrameFormat,
 ): { x: number; y: number; depthM: number } | null {
-  const frame = localFrame(camera);
+  const local = localFrame(camera);
   const heading = toRadians(camera.heading);
   const pitch = toRadians(camera.pitch);
   const forward = combine(
-    frame,
+    local,
     Math.sin(heading) * Math.cos(pitch),
     Math.cos(heading) * Math.cos(pitch),
     Math.sin(pitch),
   );
-  const right = combine(frame, Math.cos(heading), -Math.sin(heading), 0);
+  const right = combine(local, Math.cos(heading), -Math.sin(heading), 0);
   const up = combine(
-    frame,
+    local,
     -Math.sin(heading) * Math.sin(pitch),
     -Math.cos(heading) * Math.sin(pitch),
     Math.cos(pitch),
@@ -99,15 +99,21 @@ export function projectPoint(
   const ray = subtract(point, toEarthCentered(camera));
   const depthM = dot(ray, forward);
   if (depthM <= 0.1) return null;
-  const scale = camera.lensMm / SENSOR_WIDTH_MM / depthM;
-  return { x: 0.5 + dot(ray, right) * scale, y: 0.5 - dot(ray, up) * scale * FRAME_ASPECT, depthM };
+  const { aspect, sensorWidthMm } = FRAMES[frame];
+  const scale = camera.lensMm / sensorWidthMm / depthM;
+  return { x: 0.5 + dot(ray, right) * scale, y: 0.5 - dot(ray, up) * scale * aspect, depthM };
 }
 
 /** The rectangle that the object fills in the frame. It is null when a part is behind the camera. */
-export function projectObject(camera: CameraKey, place: Placement, size: Size): FramePosition | null {
+export function projectObject(
+  camera: CameraKey,
+  place: Placement,
+  size: Size,
+  frame: FrameFormat,
+): FramePosition | null {
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const corner of boxCorners(place, size)) {
-    const point = projectPoint(camera, corner);
+    const point = projectPoint(camera, corner, frame);
     if (!point) return null;
     left = Math.min(left, point.x);
     right = Math.max(right, point.x);

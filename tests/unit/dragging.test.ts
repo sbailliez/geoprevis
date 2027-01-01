@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addObject } from "../../src/core/addObject.ts";
 import { toRadians } from "../../src/core/angles.ts";
-import { projectPoint } from "../../src/core/camera.ts";
+import { projectPoint, travelDirection } from "../../src/core/camera.ts";
 import { allDefinitions } from "../../src/core/catalog.ts";
 import { slide } from "../../src/core/drag.ts";
 import {
@@ -14,7 +14,8 @@ import {
   toEarthCentered,
   type Vec3,
 } from "../../src/core/geo.ts";
-import { type CameraKey, emptyProject } from "../../src/core/model.ts";
+import { type CameraKey, emptyProject, type PlacedObject } from "../../src/core/model.ts";
+import { placementAt, pointTime } from "../../src/core/motion.ts";
 import { type DragScene, ObjectDrag, type Role } from "../../src/dragging.ts";
 import { AppState } from "../../src/state.ts";
 
@@ -47,7 +48,7 @@ class FlatScene implements DragScene {
     }) as unknown as Vec3;
   }
   onPage(point: GeoPoint) {
-    const found = projectPoint(camera, toEarthCentered(point));
+    const found = projectPoint(camera, toEarthCentered(point), "16:9");
     return found && { x: found.x * SIZE.width, y: found.y * SIZE.height };
   }
   cityAlong(from: GeoPoint, direction: Vec3): GeoPoint | null {
@@ -271,6 +272,69 @@ describe("a drag of an object", () => {
     drag.drop();
     expect(object().end).toEqual(end);
     expect(distanceM(object().start, north(60))).toBeGreaterThan(3);
+  });
+
+  it("moves the point where the object is, in one undo step, and the object turns with the path", () => {
+    const beside = (meters: number, east: number) => {
+      const { lat, lon } = moveBy(camera, meters, east);
+      return { lat, lon, heightM: GROUND_M };
+    };
+    setUp("sedan", beside(60, -15), beside(60, 15));
+    state.editObject((o) => {
+      o.start.yaw = o.end ? travelDirection(o.start, o.end) : 0;
+      if (o.end) o.end.yaw = o.start.yaw;
+      o.via = [beside(60, 0)];
+    });
+    const before = state.project;
+    const angleAtA = (o: PlacedObject) => {
+      const next = placementAt(o, 0.001, 4);
+      return (o.start.yaw - travelDirection(o.start, next) + 540) % 360;
+    };
+    const atPoint = () => distanceM(placementAt(object(), state.t, 4), object().via?.[0] ?? camera);
+    state.setTime(pointTime(object(), 0));
+    saves = 0;
+    const from = page(beside(60, 0));
+    const to = page(beside(80, 5));
+    expect(drag.hover(from.x, from.y)).toBe("move");
+    expect(drag.start(from.x, from.y)).toBe(true);
+    expect(state.point).toBe(0);
+    for (const part of [0.3, 1.2, 1])
+      drag.move(from.x + (to.x - from.x) * part, from.y + (to.y - from.y) * part, false);
+    expect(atPoint()).toBeLessThan(0.01);
+    drag.drop();
+    const moved = object();
+    expect(distanceM(moved.via?.[0] ?? camera, beside(80, 5))).toBeLessThan(0.05);
+    expect(Object.keys(moved.via?.[0] ?? {}).sort()).toEqual(["heightM", "lat", "lon"]);
+    expect({ ...moved.start, yaw: 0 }).toEqual({ ...before.shots[0]?.objects[0]?.start, yaw: 0 });
+    expect(Math.abs(moved.start.yaw - 90)).toBeGreaterThan(20);
+    expect(Math.abs(angleAtA(moved) - 180)).toBeLessThan(1);
+    expect(saves).toBe(1);
+    state.undo();
+    expect(state.project).toBe(before);
+    // The object is on its point again, so the next drag also moves it.
+    expect(atPoint()).toBeLessThan(0.01);
+    const { t } = state;
+    drag.start(from.x, from.y);
+    drag.move(to.x, to.y, false);
+    drag.cancel();
+    expect([state.project, state.t]).toEqual([before, t]);
+  });
+
+  it("turns the object with its path when A goes through B", () => {
+    setUp("sedan", north(60), north(80));
+    state.editObject((o) => {
+      o.via = [{ ...moveBy(camera, 70, 8), heightM: GROUND_M }];
+    });
+    const from = page(north(60));
+    const aside = page({ ...moveBy(camera, 60, -12), heightM: GROUND_M });
+    drag.start(from.x, from.y);
+    drag.move(aside.x, aside.y, false);
+    const direct = object();
+    drag.move(page(north(80)).x, page(north(80)).y, false);
+    drag.move(aside.x, aside.y, false);
+    expect(object()).toEqual(direct);
+    drag.move(from.x, from.y, false);
+    expect(object().start.yaw).toBeCloseTo(30, 1);
   });
 
   it("does not move an object between A and B, and nothing during the playback", () => {

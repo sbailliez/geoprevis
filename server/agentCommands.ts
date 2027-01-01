@@ -3,6 +3,9 @@ import type { ParseArgsConfig } from "node:util";
 import { addObject } from "../src/core/addObject.ts";
 import { normalizeDegrees } from "../src/core/angles.ts";
 import { allDefinitions, describeType, searchDefinitions } from "../src/core/catalog.ts";
+import { highestFactor } from "../src/core/easing.ts";
+import { faceAlong, turnWithPath } from "../src/core/editPath.ts";
+import { FRAMES, frameOf, parseFrame, setFrame } from "../src/core/frame.ts";
 import { type GeoPoint, seaLevelM } from "../src/core/geo.ts";
 import {
   type CameraKey,
@@ -12,6 +15,7 @@ import {
   parseProject,
   type Shot,
 } from "../src/core/model.ts";
+import { type PathShape, pathLengthM } from "../src/core/path.ts";
 import { MAX_PLACE_TEXT, PLACE_CREDIT, parseCoordinates } from "../src/core/places.ts";
 import {
   directionOr,
@@ -24,6 +28,8 @@ import {
   parseSpeed,
 } from "../src/core/relative.ts";
 import { reportText, shotReport } from "../src/core/report.ts";
+import { copyShot, moveShot, removeShot, renameShot } from "../src/core/shotList.ts";
+import { visibilityLines } from "../src/core/visibility.ts";
 import { loadConfig } from "./config.ts";
 import { cityPermitted, withHiddenBrowser } from "./hiddenBrowser.ts";
 import { PlaceSearch } from "./placeSearch.ts";
@@ -38,6 +44,9 @@ export const AGENT_OPTIONS = {
   shot: { type: "string", multiple: true },
   "no-city": flag,
   remove: flag,
+  rename: text,
+  copy: text,
+  position: text,
   name: text,
   notes: text,
   seconds: text,
@@ -55,6 +64,8 @@ export const AGENT_OPTIONS = {
   direction: text,
   speed: text,
   motion: text,
+  via: { type: "string", multiple: true },
+  easing: text,
   label: text,
 } as const satisfies ParseArgsConfig["options"];
 
@@ -136,8 +147,9 @@ function findShot(project: Project, id: string): Shot {
 export async function checkShots(store: ProjectStore, options: Options): Promise<string> {
   const { project } = await store.read();
   const reports = selectShots(project, options.shot).map((shot) => shotReport(shot, project));
-  if (options.json) return json({ project: project.name, shots: reports });
-  return reports.map(reportText).join("\n\n") || "The project has no shots";
+  if (options.json) return json({ project: project.name, frame: frameOf(project), shots: reports });
+  const note = reports.find((report) => report.visibilityNote)?.visibilityNote;
+  return [...reports.map(reportText), ...(note ? [note] : [])].join("\n\n") || "The project has no shots";
 }
 
 export async function renderShots(
@@ -153,18 +165,24 @@ export async function renderShots(
   const files = result.files.map((file) => resolve(folders.exportDir, file));
   // An agent must know which city it sees: Google does not permit its city as input for a model.
   const city = withCity && (folders.localTilesDir ? "local" : "google");
-  const report = { city, files, problems: result.problems };
+  const { visibility, visibilityNote, warnings, problems } = result;
+  const report = { city, files, visibility, visibilityNote, warnings, problems };
   return {
     text: options.json
       ? json(report)
       : [
           ...files,
           ...(withCity ? [] : ["The images contain only the objects, without the city"]),
-          ...result.problems.map((problem) => `PROBLEM  ${problem}`),
+          ...visibilityLines(result),
+          ...warnings.map((warning) => `WARNING  ${warning}`),
+          ...problems.map((problem) => `PROBLEM  ${problem}`),
         ].join("\n"),
-    problems: result.problems.length,
+    problems: problems.length,
   };
 }
+
+/** The points of a path are farther than the object goes at the given speed. */
+class PathTooLong extends Error {}
 
 /** Gives the height above the ellipsoid. `base` is the height that a value without "surface" starts from. */
 type Resolver = (point: Pick<GeoPoint, "lat" | "lon">, height: Height, base: number) => number;
@@ -191,7 +209,12 @@ async function change(
   const attempt = (): Project => {
     needed.clear();
     const draft = structuredClone(project);
-    edit(draft, height);
+    try {
+      edit(draft, height);
+    } catch (error) {
+      // Without the heights of the city, the length of a path is not known.
+      if (!(error instanceof PathTooLong && needed.size)) throw error;
+    }
     return draft;
   };
   let next = attempt();
@@ -219,6 +242,23 @@ async function change(
     throw new Error("Another program changed the project during this command. Run the command again.");
   }
   return checked;
+}
+
+/** Changes the frame format of all shots, or only shows it when there is no new format. */
+export async function editFrame(
+  store: ProjectStore,
+  folders: ServerFolders,
+  format: string | undefined,
+  options: Options,
+): Promise<string> {
+  const project =
+    format === undefined
+      ? (await store.read()).project
+      : await change(store, folders, (draft) => setFrame(draft, parseFrame(format)));
+  const frame = frameOf(project);
+  const { widthPx, heightPx, sensorWidthMm } = FRAMES[frame];
+  if (options.json) return json({ frame, widthPx, heightPx, sensorWidthMm });
+  return `Frame ${frame}, ${widthPx} × ${heightPx} pixels`;
 }
 
 /** Gives the height of the city at positions from camera A. It changes nothing. */
@@ -270,13 +310,20 @@ export async function editShot(
   id: string,
   options: Options,
 ): Promise<string> {
+  const { remove, rename, copy } = options;
+  if ([remove, rename !== undefined, copy !== undefined].filter(Boolean).length > 1)
+    throw new Error("Use only one of --remove, --rename and --copy");
+  if (remove && options.position !== undefined) throw new Error("Use --position without --remove");
+  const finalId = rename ?? copy ?? id;
   const project = await change(store, folders, (draft, height) => {
-    if (options.remove) {
-      const shot = findShot(draft, id);
-      draft.shots = draft.shots.filter((s) => s !== shot);
+    if (remove || rename !== undefined || copy !== undefined) findShot(draft, id);
+    if (remove) {
+      removeShot(draft, id);
       return;
     }
-    let shot = draft.shots.find((s) => s.id === id);
+    if (rename !== undefined) renameShot(draft, id, rename);
+    if (copy !== undefined) copyShot(draft, id, copy);
+    let shot = draft.shots.find((s) => s.id === finalId);
     if (!shot) {
       if (!options.camera) throw new Error(`The shot ${id} is new, so --camera lat,lon,height is necessary`);
       const cameraStart = { lat: 0, lon: 0, heightM: 0, heading: 0, pitch: 0, lensMm: 35 };
@@ -290,8 +337,13 @@ export async function editShot(
     const end = endCamera(shot, options, height);
     if (end) shot.cameraEnd = end;
     else delete shot.cameraEnd;
+    const position = numberOf(options, "position");
+    if (position === undefined) return;
+    if (!Number.isInteger(position) || position < 1 || position > draft.shots.length)
+      throw new Error(`--position must be a whole number from 1 to ${draft.shots.length}`);
+    moveShot(draft, shot.id, position - 1);
   });
-  return answer(project, id, options);
+  return answer(project, finalId, options);
 }
 
 function startCamera(current: CameraKey, options: Options, height: Resolver): CameraKey {
@@ -347,6 +399,7 @@ export async function editObject(
     }
     const camera = shot.cameraStart;
     let object = existing;
+    const before = existing && { start: existing.start, end: existing.end, via: existing.via };
     if (!object) {
       const definition = allDefinitions(draft).get(name);
       if (!definition) throw new Error(`${noObject(shot, name)}\nFind a type with: geoprevis types <words>`);
@@ -357,7 +410,7 @@ export async function editObject(
       object.start = { ...object.start, ...relative(camera, options.at, height) };
     }
     if (options.label !== undefined) object.label = options.label;
-    moveObject(object, shot, options, height);
+    moveObject(object, before, shot, options, height);
   });
   return answer(project, shotId, options);
 }
@@ -365,7 +418,13 @@ export async function editObject(
 const noObject = (shot: Shot, name: string): string =>
   `"${name}" is not a type and not an object of ${shot.id}. Objects: ${shot.objects.map((o) => o.id).join(", ") || "none"}`;
 
-function moveObject(object: PlacedObject, shot: Shot, options: Options, height: Resolver): void {
+function moveObject(
+  object: PlacedObject,
+  before: PathShape | undefined,
+  shot: Shot,
+  options: Options,
+  height: Resolver,
+): void {
   const { motion, to, speed, direction } = options;
   if (motion !== undefined) {
     if (motion !== "steady" && motion !== "fall" && motion !== "arc")
@@ -375,6 +434,7 @@ function moveObject(object: PlacedObject, shot: Shot, options: Options, height: 
   if ((speed === undefined) !== (direction === undefined))
     throw new Error("Use --speed and --direction together");
   if (speed !== undefined && to !== undefined) throw new Error("Use --to, or --speed with --direction");
+  setPath(object, shot, options, height);
   const { start } = object;
   let end: GeoPoint | undefined;
   if (to === "none") {
@@ -383,16 +443,21 @@ function moveObject(object: PlacedObject, shot: Shot, options: Options, height: 
   } else if (to !== undefined) {
     end = relative(shot.cameraStart, to, height);
   } else if (speed !== undefined && direction !== undefined) {
-    const meters = parseSpeed(speed) * shot.clipSeconds;
-    const { lat, lon, heightM } = start;
-    end = moveToward({ lat, lon, heightM }, parseDirection(direction, shot.cameraStart), meters);
-    // An object that starts on a surface stays on it.
-    if (options.at && parseRelativePoint(options.at).up.surface)
-      end.heightM = height(end, parseRelativePoint(options.at).up, 0);
+    const meters = (parseSpeed(speed) * shot.clipSeconds) / highestFactor(object.easing);
+    const { lat, lon, heightM } = object.via?.at(-1) ?? start;
+    const compass = parseDirection(direction, shot.cameraStart);
+    const endAt = (distance: number): GeoPoint => moveToward({ lat, lon, heightM }, compass, distance);
+    end = endAt(object.via?.length ? lastLeg(object, endAt, meters) : meters);
+    // An object that starts on a surface stays on it. With points, the last point is the start of this leg.
+    const from = object.via?.length ? options.via?.at(-1) : options.at;
+    if (from && parseRelativePoint(from).up.surface)
+      end.heightM = height(end, parseRelativePoint(from).up, 0);
   } else if (object.motion === "fall" && !object.end) {
     end = { ...start, heightM: height(start, { surface: true, meters: 0 }, 0) };
   }
   if (object.motion === "arc" && !end && !object.end) throw new Error("An arc needs --to");
+  if ((object.via?.length || object.easing) && !end && !object.end)
+    throw new Error("--via and --easing need --to, or --speed with --direction");
   const facing = options.facing === undefined ? undefined : parseDirection(options.facing, shot.cameraStart);
   if (end) {
     const { lat, lon, heightM } = end;
@@ -402,5 +467,51 @@ function moveObject(object: PlacedObject, shot: Shot, options: Options, height: 
   } else if (facing !== undefined) {
     object.start = { ...start, yaw: facing };
     if (object.end) object.end.yaw = facing;
+  } else if (before?.via || object.via) turnWithPath(before ?? object, object);
+  if (object.via && (end || facing !== undefined)) faceAlong(object, facing);
+}
+
+/** Sets the points between A and B, and the slow start and stop. Only the motion "steady" can have them. */
+function setPath(object: PlacedObject, shot: Shot, options: Options, height: Resolver): void {
+  const { via, easing } = options;
+  const points = via?.filter((point) => point !== "none") ?? [];
+  if (points.length && points.length !== via?.length) throw new Error("Use --via none alone");
+  if (
+    easing !== undefined &&
+    easing !== "none" &&
+    easing !== "start" &&
+    easing !== "stop" &&
+    easing !== "both"
+  )
+    throw new Error("--easing must be start, stop, both or none");
+  if (object.motion !== "steady" || options.to === "none") {
+    if (points.length || (easing && easing !== "none"))
+      throw new Error("Only an object with --motion steady and a position B can have --via or --easing");
+    // A fall, a jump and an object that stays have no points and no easing.
+    delete object.via;
+    delete object.easing;
+    return;
   }
+  if (points.length) object.via = points.map((point) => relative(shot.cameraStart, point, height));
+  else if (via) delete object.via;
+  if (easing === "none") delete object.easing;
+  else if (easing) object.easing = easing;
+}
+
+/** The distance from the last point to B that gives the complete path its length. */
+function lastLeg(object: PlacedObject, endAt: (distance: number) => GeoPoint, meters: number): number {
+  const lengthTo = (distance: number): number =>
+    pathLengthM({ start: object.start, via: object.via, end: { ...endAt(distance), yaw: 0 } });
+  const shortest = lengthTo(0);
+  if (shortest >= meters)
+    throw new PathTooLong(
+      `The path to the last point is ${shortest.toFixed(0)} m long. At this speed, the object goes ${meters.toFixed(0)} m`,
+    );
+  let [low, high] = [0, meters];
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2;
+    if (lengthTo(middle) < meters) low = middle;
+    else high = middle;
+  }
+  return high;
 }

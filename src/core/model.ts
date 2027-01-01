@@ -1,8 +1,7 @@
 import { z } from "zod";
+import { FRAME_FORMATS } from "./frame.ts";
 
 export const SCHEMA_VERSION = 1;
-export const FRAME_ASPECT = 16 / 9;
-export const SENSOR_WIDTH_MM = 36;
 export const CLIP_SECONDS = [4, 6, 8] as const;
 export const LENSES_MM = [16, 24, 35, 50, 85] as const;
 
@@ -101,7 +100,9 @@ export const ObjectDefinition = z.strictObject({
   shape: z.strictObject({ kind: z.literal("parts"), parts: z.array(Part).min(1).max(200) }),
 });
 
-export const PlacedObject = z.strictObject({
+export const MAX_PATH_POINTS = 20;
+
+const ObjectFields = z.strictObject({
   id: Id,
   label: z.string().min(1).max(80),
   definitionId: Id,
@@ -111,7 +112,16 @@ export const PlacedObject = z.strictObject({
   end: Placement.optional(),
   /** steady: constant speed. fall: gravity from rest at A. arc: a jump or a throw from A to B. */
   motion: z.enum(["steady", "fall", "arc"]).default("steady"),
+  /** Points that the object goes through between A and B, in this sequence. */
+  via: z.array(z.strictObject(Point)).max(MAX_PATH_POINTS).optional(),
+  /** Without it, the speed is constant. start: from rest. stop: to rest. */
+  easing: z.enum(["start", "stop", "both"]).optional(),
 });
+
+export const PlacedObject = ObjectFields.refine(
+  ({ end, motion, via, easing }) => (!via?.length && !easing) || (end && motion === "steady"),
+  { message: 'Only an object with an end and the motion "steady" can have via or easing' },
+);
 
 export const Shot = z.strictObject({
   id: Id,
@@ -135,6 +145,8 @@ export const Project = z
   .strictObject({
     schemaVersion: z.literal(SCHEMA_VERSION),
     name: z.string().min(1).max(200),
+    /** The format of the images of all shots. Without it, the format is 16:9. */
+    frame: z.enum(FRAME_FORMATS).optional(),
     shots: z.array(Shot).max(2000),
     objectDefinitions: z.array(ObjectDefinition).max(500),
   })

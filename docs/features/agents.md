@@ -69,7 +69,7 @@ npm run -s geoprevis -- render my-film --shot 1A --json
 
 ## Permissions
 
-An agent can run its commands in a sandbox. `types` and `check` only read files. `place` needs the network. `shot` and `object` write the project file. `render`, `surface`, and each height with `surface` also start Chrome and a server on `127.0.0.1`. If the sandbox stops them, permit the command when the agent asks.
+An agent can run its commands in a sandbox. `types` and `check` only read files. `place` needs the network. `shot`, `object` and `frame <folder> <format>` write the project file. `render`, `surface`, and each height with `surface` also start Chrome and a server on `127.0.0.1`. If the sandbox stops them, permit the command when the agent asks.
 
 If the film is not in the folder of the agent, give access to it:
 
@@ -87,6 +87,6 @@ agy --add-dir ~/Documents/geoprevis
 
 ## What the Agent Cannot Know
 
-- The facts do not contain the buildings. An object can be in the frame and behind a building. Look at the shot in the editor.
+- `check`, `shot` and `object` do not know the buildings. An object can be in the frame and behind a building. With a local tileset, `render` measures [the visible part of each object](export.md#the-visible-part-of-an-object). With Google tiles, look at the shot in the editor.
 - `surface` is the highest surface at a position, so it can be a roof or a bridge. `check` warns when a vehicle or a person changes its height as no street does.
 - An agent can have a wrong latitude or longitude for a place. The command `place` finds the coordinates of a name or an address. For an exact position, fly to the place and save the camera.

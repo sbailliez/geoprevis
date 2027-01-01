@@ -1,9 +1,11 @@
 import { cameraAt, type FramePosition, projectObject } from "./camera.ts";
 import { allDefinitions, definitionFor } from "./catalog.ts";
 import { exportConflict, exportData, exportMoments, inFrame } from "./exportShot.ts";
+import { type FrameFormat, frameOf } from "./frame.ts";
 import { distanceM } from "./geo.ts";
 import type { ObjectDefinition, PlacedObject, Project, Shot } from "./model.ts";
 import { placementAt } from "./motion.ts";
+import { pathPoints } from "./path.ts";
 
 const STEPS = 24;
 const TRACK_STEPS = 4;
@@ -17,16 +19,17 @@ const STEEP = 0.35;
 /** The facts of a shot and its problems. It does not know the city. */
 export function shotReport(shot: Shot, project: Project) {
   const definitions = allDefinitions(project);
+  const frame = frameOf(project);
   const moments = exportMoments(shot, false);
   const city = { source: "local", inImages: false, credits: "", failedTiles: 0 } as const;
-  const data = exportData(shot, definitions, moments, city, "");
+  const data = exportData(shot, definitions, moments, city, "", frame);
   const warnings = [
     ...data.objects.flatMap(({ id, motionNotes }) =>
       motionNotes.filter((note) => note.warning).map((note) => `${id}: ${note.text}`),
     ),
-    ...shot.objects.flatMap((object) => objectWarnings(shot, object, definitions)),
+    ...shot.objects.flatMap((object) => objectWarnings(shot, object, definitions, frame)),
   ];
-  const tracks = new Map(shot.objects.map((object) => [object.id, track(shot, object, definitions)]));
+  const tracks = new Map(shot.objects.map((object) => [object.id, track(shot, object, definitions, frame)]));
   const conflict = exportConflict(shot, project.shots);
   if (conflict) warnings.push(`the shot ${conflict} writes the same export files`);
   return {
@@ -37,15 +40,22 @@ export function shotReport(shot: Shot, project: Project) {
     cameraSpeedMps: data.cameraSpeedMps,
     moments: data.moments.map(({ name, seconds, camera, objects }) => ({ name, seconds, camera, objects })),
     objects: data.objects.map((object) => ({ ...object, track: tracks.get(object.id) ?? [] })),
+    ...(data.visibilityNote && { visibilityNote: data.visibilityNote }),
     warnings,
   };
 }
 
 export type ShotReport = ReturnType<typeof shotReport>;
 
-function frameAt(shot: Shot, object: PlacedObject, definition: ObjectDefinition, t: number) {
+function frameAt(
+  shot: Shot,
+  object: PlacedObject,
+  definition: ObjectDefinition,
+  t: number,
+  frame: FrameFormat,
+) {
   const place = placementAt(object, t, shot.clipSeconds, definition.terminalMps);
-  return projectObject(cameraAt(shot, t), place, object.sizeM);
+  return projectObject(cameraAt(shot, t), place, object.sizeM, frame);
 }
 
 /** The part of the rectangle of an object that is in the frame, in percent. */
@@ -56,11 +66,16 @@ function inFramePercent({ xPercent, yPercent, widthPercent, heightPercent }: Fra
 }
 
 /** The position in the frame during the clip. It is null when a part of the object is behind the camera. */
-function track(shot: Shot, object: PlacedObject, definitions: ReadonlyMap<string, ObjectDefinition>) {
+function track(
+  shot: Shot,
+  object: PlacedObject,
+  definitions: ReadonlyMap<string, ObjectDefinition>,
+  frame: FrameFormat,
+) {
   const { definition } = definitionFor(object, definitions);
   return Array.from({ length: TRACK_STEPS + 1 }, (_, i) => {
     const t = i / TRACK_STEPS;
-    const at = frameAt(shot, object, definition, t);
+    const at = frameAt(shot, object, definition, t, frame);
     return {
       seconds: Number((t * shot.clipSeconds).toFixed(2)),
       frame: at && {
@@ -76,9 +91,12 @@ function objectWarnings(
   shot: Shot,
   object: PlacedObject,
   definitions: ReadonlyMap<string, ObjectDefinition>,
+  frame: FrameFormat,
 ): string[] {
   const { definition, missing } = definitionFor(object, definitions);
-  const frames = Array.from({ length: STEPS + 1 }, (_, i) => frameAt(shot, object, definition, i / STEPS));
+  const frames = Array.from({ length: STEPS + 1 }, (_, i) =>
+    frameAt(shot, object, definition, i / STEPS, frame),
+  );
   const visible = frames.filter((frame) => frame !== null).filter(inFrame);
   const warnings: string[] = [];
   if (missing) warnings.push("its type is not in the catalog, so it is a box");
@@ -88,11 +106,16 @@ function objectWarnings(
     warnings.push("no exported image shows it, because it is in the frame only between A and B");
   else if (visible.every((f) => Math.max(f.widthPercent, f.heightPercent) < SMALL_PERCENT))
     warnings.push(`it fills less than ${SMALL_PERCENT} % of the frame`);
-  const { start, end, motion } = object;
-  if (end && motion === "steady" && definition.placement === "ground") {
-    const rise = Math.abs(end.heightM - start.heightM);
-    if (rise > 2 && rise > STEEP * distanceM(start, { ...end, heightM: start.heightM }))
-      warnings.push(`its height changes by ${rise.toFixed(0)} m. One end can be on a roof`);
+  if (object.end && object.motion === "steady" && definition.placement === "ground") {
+    const points = pathPoints(object);
+    const rises = points.slice(1).map((to, i) => {
+      const from = points[i] ?? to;
+      const rise = Math.abs(to.heightM - from.heightM);
+      return rise > 2 && rise > STEEP * distanceM(from, { ...to, heightM: from.heightM }) ? rise : 0;
+    });
+    const rise = Math.max(...rises);
+    const where = points.length > 2 ? "One end or point" : "One end";
+    if (rise) warnings.push(`its height changes by ${rise.toFixed(0)} m. ${where} can be on a roof`);
   }
   return warnings.map((text) => `${object.id}: ${text}`);
 }
@@ -112,11 +135,12 @@ export function reportText(report: ShotReport): string {
       lines.push(`     ${id}: ${where}, base ${place.aboveSeaLevelM.toFixed(1)} m above sea`);
     }
   }
-  for (const { id, motionNotes, track: points } of report.objects) {
+  for (const { id, motionNotes, track: points, via } of report.objects) {
     if (report.moments.length > 1) {
       const parts = points.map(({ seconds, frame }) => `${seconds} s ${frame?.inFramePercent ?? 0} %`);
       lines.push(`  ${id}: part in the frame at ${parts.join(", ")}`);
     }
+    if (via) lines.push(`  ${id}: goes through its points at ${via.map((p) => `${p.seconds} s`).join(", ")}`);
     if (motionNotes.length) lines.push(`  ${id}: ${motionNotes.map((note) => note.text).join(", ")}`);
   }
   for (const warning of report.warnings) lines.push(`  WARNING  ${warning}`);

@@ -48,10 +48,14 @@ A project is a folder with one `project.json` file. It is plain text, so you can
 | `heightM`        | Meters above the WGS84 ellipsoid. This is **not** the height above sea level |
 | `heading`, `yaw` | Compass degrees. 0 is true north, 90 is east                                 |
 | `pitch`          | Degrees. 0 is the horizon, −90 is straight down                              |
-| `lensMm`         | Focal length for a sensor with a width of 36 mm                              |
+| `lensMm`         | Focal length for a sensor with a long side of 36 mm                          |
 | `clipSeconds`    | Seconds                                                                      |
 
 In New York, sea level is approximately 33 m below the ellipsoid. An object at sea level thus has a `heightM` of approximately −33. The editor shows feet above sea level, and it converts with the EGM96 model.
+
+## Frame
+
+The optional field `frame` of the project is the format of all images: `"16:9"`, `"9:16"`, `"2.39:1"`, `"1:1"` or `"4:5"`. Without it, the format is 16:9. The editor removes the field when you select 16:9. [Select the frame](../features/shots-and-cameras.md#select-the-frame) gives the size of each format.
 
 ## Fields of a Shot
 
@@ -66,6 +70,13 @@ In New York, sea level is approximately 33 m below the ellipsoid. An object at s
 
 An object has a `start` and an optional `end`. Its `motion` is `steady`, `fall` or `arc`. `sizeM` is a copy of the size of the type. `objectDefinitions` contains [your own types](../customize/object-types.md).
 
+An object with an `end` and the motion `steady` can have two more fields. For all other objects, they are an error:
+
+| Field    | Meaning                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------- |
+| `via`    | Up to 20 points between A and B, each with `lat`, `lon` and `heightM`. The object goes through them in sequence |
+| `easing` | `start`, `stop` or `both` for a slow start, a slow stop, or the two. Without it, the speed is constant          |
+
 ## Checks
 
 geoprevis checks the complete file when it reads it and before it writes it. A field that it does not know is an error. Two shots, or two objects of one shot, cannot have the same `id`.
@@ -74,7 +85,7 @@ A file with a higher `schemaVersion` does not open. Update geoprevis in that cas
 
 ## Changes From a Different Program
 
-The open editor examines the file each second. If a different program changed it, the editor shows the new project and goes to the shot that changed. **Undo** takes the change back. If the file is not correct, the editor keeps its project until the file is correct again.
+The open editor examines the file each second. If a different program changed it, the editor shows the new project and goes to the shot that changed. While the fields of a shot are open in the list of shots, the editor stays on that shot. **Undo** takes the change back. If the file is not correct, the editor keeps its project until the file is correct again.
 
 Each save contains the revision that the page read. If you and the other program make a change at the same time, the server refuses the save and the page shows **Not saved**. Thus two windows cannot silently replace the work of each other. Reload the page to get the new file.
 

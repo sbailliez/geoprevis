@@ -16,6 +16,26 @@ A shot has a start camera (A), an optional end camera (B) and a length. The pane
 
 The list has a search for numbers, descriptions and notes. The arrows **‹** and **›** go to the previous and the next shot.
 
+## Change the List
+
+Open the list and press **⋯** next to a shot. This selects the shot and shows its fields below the list.
+
+| Control | Result |
+| --- | --- |
+| **Number** | The new number of the shot. Press Enter, or go to a different field. Escape takes back the text |
+| **Description** | The new text. Without a text, the shot shows its number |
+| **Move up**, **Move down** | Changes the position in the list. With a search, the shot moves past the shots that you see |
+| **Copy** | Puts a complete copy after the shot and selects it. The copy gets the next free number, such as 7D after 7C |
+| **Remove** | Removes the shot and selects the next one. There is no question before it, because **Undo** brings the shot back |
+| **Done** | Shows the form for a new shot again |
+
+**Sort by number** puts all shots in the order of their numbers, with 2 before 10.
+
+The editor refuses a number that a different shot has. It also refuses a number that gives the same export files, such as 1a and 1A.
+
+> [!WARNING]
+> The number is the start of each export file name. After a new number or a removal, the files of the old number stay in the folder `exports`. Export the shot again, and remove the old files by hand.
+
 ## Start and End
 
 Each card has its own buttons, so you cannot mix A and B.
@@ -48,9 +68,21 @@ The camera does not go below 1 m above the sea. For an exact value, use the fiel
 - **Height** is above sea level, in feet.
 - **Heading** is a compass direction. 0° is true north and 90° is east.
 - **Tilt** is 0° at the horizon. A negative value looks down.
-- **Lens** is for a sensor with a width of 36 mm. Use a button, or type a value from 4 to 1200 mm.
+- **Lens** is for a sensor with a long side of 36 mm. Use a button, or type a value from 4 to 1200 mm.
 
-The frame is always 16:9.
+## Select the Frame
+
+The buttons of **Frame** set the format of the images. The format belongs to the project, so it changes all shots. The cameras and the objects do not move.
+
+| Frame      | Exported image | Sensor          | Compared with 16:9                                |
+| ---------- | -------------- | --------------- | ------------------------------------------------- |
+| **16:9**   | 1920 × 1080    | 36 × 20.25 mm   | A new project has this format                     |
+| **9:16**   | 1080 × 1920    | 20.25 × 36 mm   | The camera is turned. You see less at the sides   |
+| **2.39:1** | 1920 × 804     | 36 × 15.08 mm   | The same width. You see less at the top and below |
+| **1:1**    | 1920 × 1920    | 36 × 36 mm      | The same width. You see more at the top and below |
+| **4:5**    | 1536 × 1920    | 28.8 × 36 mm    | You see less at the sides, but more at the top and below |
+
+The long side is always 36 mm, so a lens has the same angle of view along the long side in each format. After a change of the format, look at each shot again: an object can now be outside the frame.
 
 ## Find a Place
 

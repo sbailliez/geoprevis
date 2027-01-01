@@ -155,12 +155,14 @@ The pictures show a small fictional city. With Google tiles, you work in the rea
 git clone https://github.com/sbailliez/geoprevis.git
 cd geoprevis
 npm ci
-npm run build
+npm run geoprevis -- sample
 ```
+
+The last command opens the editor with 3 shots in a small fictional city. **No account is necessary.** Press **Play**, and hold the mouse on the name of the shot to read what you can try.
 
 ### Give Access to the City
 
-The city comes from Google Photorealistic 3D Tiles. Use an API key or your `gcloud` login:
+The real city comes from Google Photorealistic 3D Tiles. Use an API key or your `gcloud` login:
 
 ```sh
 export GEOPREVIS_GOOGLE_API_KEY=your-key
@@ -171,7 +173,7 @@ export GEOPREVIS_GOOGLE_PROJECT=your-project-id
 
 Google bills each load of the page as one root request. You can also use [a local tileset](docs/features/city-tiles.md#a-local-tileset) and no Google account.
 
-### Make the First Shot
+### Make Your First Shot
 
 ```sh
 npm run geoprevis -- new ~/Documents/geoprevis/my-film
@@ -202,8 +204,12 @@ npm run test:browser   # the editor in Chrome, with a small local city
 | Shots with start and end cameras, real lenses, playback           | &#x2705; |
 | Catalog of 129 types with true sizes, speeds and sources          | &#x2705; |
 | Gravity, jumps and speed warnings                                 | &#x2705; |
+| Curved paths with points, and a slow start or stop                | &#x2705; |
 | Real silhouettes for people, vehicles, trains, aircraft and ships | &#x2705; |
 | Export of images and data                                         | &#x2705; |
+| Frames for cinema, television and telephones: 2.39:1, 16:9, 9:16  | &#x2705; |
+| A warning when a building hides an object, with a local city      | &#x2705; |
+| Rename, copy, sort and remove shots                               | &#x2705; |
 | Undo, automatic save and history                                  | &#x2705; |
 | Drag an object in the picture                                     | &#x2705; |
 | Search for a place by its name or address                         | &#x2705; |

@@ -17,12 +17,14 @@ import {
   Viewer,
 } from "cesium";
 import { toRadians } from "../core/angles.ts";
-import { cameraAt, horizontalFov } from "../core/camera.ts";
+import { cameraAt, longSideFov } from "../core/camera.ts";
 import { allDefinitions, definitionFor } from "../core/catalog.ts";
 import { isNear } from "../core/drag.ts";
+import { FRAMES, type FrameFormat, frameOf } from "../core/frame.ts";
 import type { GeoPoint, Vec3 } from "../core/geo.ts";
-import { type CameraKey, FRAME_ASPECT, type Shot } from "../core/model.ts";
+import type { CameraKey, Shot } from "../core/model.ts";
 import { placementAt } from "../core/motion.ts";
+import { pathLine } from "../core/path.ts";
 import type { ObjectHit, Role } from "../dragging.ts";
 import type { AppState, Detail } from "../state.ts";
 import { type CaptureCamera, captureWith } from "./capture.ts";
@@ -68,6 +70,7 @@ export class Scene {
   private readonly state: AppState;
   private readonly frame: HTMLElement;
   private readonly fitFrame: () => void;
+  private fitted: FrameFormat | undefined;
   private capturing = false;
   private readonly objects: ObjectRenderer;
   private tileset: Cesium3DTileset | undefined;
@@ -107,9 +110,11 @@ export class Scene {
     // The canvas always has the shape of the export frame. Thus the lens is correct in each window.
     this.fitFrame = (): void => {
       if (this.capturing) return;
-      const width = Math.min(stage.clientWidth, stage.clientHeight * FRAME_ASPECT);
+      this.fitted = frameOf(state.project);
+      const { aspect } = FRAMES[this.fitted];
+      const width = Math.min(stage.clientWidth, stage.clientHeight * aspect);
       frame.style.width = `${Math.floor(width)}px`;
-      frame.style.height = `${Math.floor(width / FRAME_ASPECT)}px`;
+      frame.style.height = `${Math.floor(width / aspect)}px`;
       this.viewer.resize();
       this.viewer.scene.requestRender();
     };
@@ -158,7 +163,8 @@ export class Scene {
 
   draw(): void {
     if (this.capturing) return;
-    const { view, detail, version } = this.state;
+    const { view, detail, version, project } = this.state;
+    if (this.fitted !== frameOf(project)) this.fitFrame();
     this.pointCamera(view);
     if (this.tileset) this.tileset.maximumScreenSpaceError = DETAIL_ERROR[detail];
     const { shot, t } = this.state;
@@ -175,15 +181,17 @@ export class Scene {
   }
 
   /** Runs the work with the scene in the export size. The page does not draw its own view during this time. */
-  async capture(work: (camera: CaptureCamera) => Promise<void>): Promise<void> {
+  async capture(work: (camera: CaptureCamera) => Promise<void>, format: FrameFormat): Promise<void> {
     if (this.capturing) throw new Error("An export runs now");
     this.capturing = true;
+    const objectsAt = (shot: Shot, t: number) => this.objectsOf(shot, t).filter((object) => !object.ghost);
     const pose = (shot: Shot, t: number, withObjects: boolean): void => {
       this.pointCamera(cameraAt(shot, t));
-      this.objects.show(withObjects ? this.objectsOf(shot, t).filter((object) => !object.ghost) : []);
+      this.objects.show(withObjects ? objectsAt(shot, t) : []);
     };
     try {
-      await captureWith(this.viewer, this.frame, this.tileset, pose, () => this.tiles.pending, work);
+      const pending = (): number => this.tiles.pending;
+      await captureWith(this.viewer, this.frame, this.tileset, pose, objectsAt, pending, work, format);
     } finally {
       this.capturing = false;
       this.fitFrame();
@@ -203,7 +211,8 @@ export class Scene {
       destination: Cartesian3.fromDegrees(view.lon, view.lat, view.heightM),
       orientation: { heading: toRadians(view.heading), pitch: toRadians(view.pitch), roll: 0 },
     });
-    (camera.frustum as PerspectiveFrustum).fov = horizontalFov(view.lensMm);
+    // For Cesium, this is the angle of the long side: horizontal in a wide frame, and vertical in a high frame.
+    (camera.frustum as PerspectiveFrustum).fov = longSideFov(view.lensMm);
   }
 
   /** The point of the city below a position on the page. */
@@ -319,11 +328,11 @@ export class Scene {
     const { project, shot, showAllPaths } = this.state;
     const { entities } = this.viewer;
     entities.removeAll();
-    const path = (a: GeoPoint, b: GeoPoint, css: string, dashed: boolean): void => {
+    const path = (points: GeoPoint[], css: string, dashed: boolean): void => {
       const material = Color.fromCssColorString(css);
       entities.add({
         polyline: {
-          positions: [position(a), position(b)],
+          positions: points.map(position),
           width: 2.5,
           material: dashed ? new PolylineDashMaterialProperty({ color: material, dashLength: 14 }) : material,
         },
@@ -346,17 +355,21 @@ export class Scene {
     for (const item of showAllPaths ? project.shots : shot ? [shot] : []) {
       const current = item.id === shot?.id;
       if (item.cameraEnd) {
-        path(item.cameraStart, item.cameraEnd, current ? "#22d3ee" : "#7dd3fc", true);
+        path([item.cameraStart, item.cameraEnd], current ? "#22d3ee" : "#7dd3fc", true);
         label(item.cameraStart, current ? "CAM A" : item.id, "#22d3ee");
         if (current) label(item.cameraEnd, "CAM B", "#f472b6");
       } else if (!current) label(item.cameraStart, item.id, "#cbd5e1");
       for (const object of item.objects) {
         if (!object.end) continue;
-        path(object.start, object.end, "#a3e635", false);
+        path(pathLine(object), "#a3e635", false);
         if (current) {
           // An object stands above its point, so its label is below.
           label(object.start, `${object.label} A`, "#a3e635", 16);
           label(object.end, `${object.label} B`, "#fde047", 16);
+          const selected = object.id === this.state.objectId ? this.state.point : undefined;
+          object.via?.forEach((at, i) => {
+            label(at, `${i + 1}`, i === selected ? "#ffffff" : "#a3e635", 16);
+          });
         }
       }
     }

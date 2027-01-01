@@ -1,4 +1,4 @@
-import type { Placement } from "../core/model.ts";
+import type { GeoPoint } from "../core/geo.ts";
 import type { Saver } from "../saver.ts";
 import { isTextField } from "../scene/controls.ts";
 import type { AppState } from "../state.ts";
@@ -17,7 +17,7 @@ const SAVE_TEXT = {
   conflict: "Not saved",
 } as const;
 
-export type SurfaceHeight = (place: Placement) => number | undefined;
+export type SurfaceHeight = (place: GeoPoint) => number | undefined;
 /** The panel shows the current shot, or one of two lists in its place. */
 export type PageName = "edit" | "shots" | "types";
 export interface Page {

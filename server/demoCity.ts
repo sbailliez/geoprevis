@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { localFrame, toEarthCentered } from "../src/core/geo.ts";
 
-/** A fictional city for the pictures of the documentation. It contains no Google data. */
+/** A fictional city for the sample project and the pictures of the documentation. It contains no Google data. */
 export const DEMO_CITY = { lat: 40.7, lon: -74, heightM: -29 };
 /** The water is 3 m below the streets. */
 export const WATER_M = -3;
@@ -76,7 +76,7 @@ class Mesh {
   }
 }
 
-/** Gives the same numbers each time, so the pictures do not change. */
+/** Gives the same numbers each time, so the city and the pictures do not change. */
 function random(seed: number): () => number {
   let state = seed;
   return () => {

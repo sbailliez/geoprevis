@@ -128,6 +128,12 @@ button:disabled {
   opacity: 0.4;
   cursor: default;
 }
+button[aria-disabled="true"],
+button[aria-disabled="true"]:hover {
+  background: #1a2133;
+  opacity: 0.4;
+  cursor: default;
+}
 button[aria-pressed="true"],
 button[aria-current="true"] {
   background: var(--accent);
@@ -200,6 +206,31 @@ ul {
 }
 .shots span {
   width: 100%;
+}
+.shots li {
+  display: flex;
+  gap: 2px;
+}
+.shots li > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.shots .icon {
+  justify-content: center;
+  width: 32px;
+}
+.shots .icon[aria-expanded="true"] {
+  background: #1d2b49;
+  color: inherit;
+}
+.title > button:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .list small,
 .objects small {
@@ -500,6 +531,20 @@ section > button {
   gap: 6px;
   margin: 5px 0;
 }
+.field small {
+  color: var(--weak);
+}
+.field select {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 4px;
+  border: 1px solid #46536e;
+  border-radius: 6px;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
 .field input[type="range"] {
   flex: 1;
   min-width: 0;
@@ -576,6 +621,10 @@ main {
     Menlo,
     monospace;
 }
+.tiles {
+  max-width: 640px;
+  white-space: pre-line;
+}
 .timeline {
   display: flex;
   align-items: center;
@@ -607,6 +656,11 @@ main {
 }
 .note a {
   color: #93c5fd;
+}
+/* An export of all shots can give many lines. */
+.result {
+  max-height: 30vh;
+  overflow-y: auto;
 }
 .result.bad {
   color: #f87171;
