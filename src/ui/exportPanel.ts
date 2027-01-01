@@ -63,7 +63,7 @@ export function buildExportPanel(
       ? []
       : server.exportCityImage
         ? ["The images contain the Google city. Google does not permit saved images. ", rules]
-        : ["The images contain only the objects. The README tells you how to include the city."];
+        : ["The images contain only the objects. Google does not permit saved images of its city."];
   root.append(
     h("footer", {}, h("div", { className: "row" }, one, all), h("p", { className: "note" }, ...note), result),
   );

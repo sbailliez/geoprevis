@@ -107,7 +107,10 @@ async function route(req: IncomingMessage, res: ServerResponse, options: AppOpti
     const kind = exportFileKind(name);
     if (!kind) throw new HttpError(400, "This file name is not permitted");
     if (kind === "city" && !cityPermitted) {
-      throw new HttpError(403, "The export of the city image is off. The README tells you how to set it on.");
+      throw new HttpError(
+        403,
+        "The export of the Google city is off, because Google does not permit saved images of it.",
+      );
     }
     const body = await readBody(req, kind === "data" ? "application/json" : "image/jpeg");
     if (kind === "data") parseJson(body);

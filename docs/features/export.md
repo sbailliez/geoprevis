@@ -38,7 +38,7 @@ With a local tileset, the city is always in the images.
 
 With Google tiles, the export contains only the objects on a gray background. The [policies of Google](https://developers.google.com/maps/documentation/tile/policies) and its [usage rules](https://developers.google.com/maps/documentation/tile/usage-and-billing) do not permit saved images of the tiles or their use for machine learning.
 
-If you have the permission of Google, or if you accept the risk, add this to `~/.config/geoprevis/config.json` and start geoprevis again:
+The setting `exportCityImage` is only for a person who has the permission of Google for saved images. In that case, add this to `~/.config/geoprevis/config.json` and start geoprevis again:
 
 ```json
 { "exportCityImage": true }
