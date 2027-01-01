@@ -150,13 +150,14 @@ export class ObjectDrag {
     const { terminalMps } = definitionFor(object, allDefinitions(this.state.project)).definition;
     const now = placementAt(object, t, shot.clipSeconds, terminalMps);
     const isNow = (place: GeoPoint | undefined): boolean => !!place && distanceM(now, place) < SAME_PLACE_M;
-    // A and B can be at the same place, as at the start of a new movement.
-    if (distanceM(start, end) < SAME_PLACE_M && (role !== "now" || isNow(start))) return slot;
+    // Two points can be at the same place, also A or B. The selected one is then the best choice.
+    if (role === "now" && object.id === objectId && point !== undefined && isNow(via[point])) return point;
+    // A and B can be at the same place, as at the start of a new movement. A path that comes back has a time for each.
+    if (distanceM(start, end) < SAME_PLACE_M && (role !== "now" || isNow(start)))
+      return role === "now" && via.length ? (t < 0.5 ? "start" : "end") : slot;
     if (role !== "now") return role === "a" ? "start" : "end";
     if (isNow(start)) return "start";
     if (isNow(end)) return "end";
-    // Two points can be at the same place. The selected one is then the best choice.
-    if (object.id === objectId && point !== undefined && isNow(via[point])) return point;
     const index = via.findIndex(isNow);
     return index < 0 ? undefined : index;
   }

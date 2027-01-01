@@ -37,7 +37,7 @@ export async function goToPlace(
 ): Promise<void> {
   state.stop();
   const { view, shotId } = state;
-  const hasCity = await city.opened();
+  const hasCity = await inTime(city.opened());
   const surfaces = (...points: Pick<GeoPoint, "lat" | "lon">[]): Promise<(number | null)[]> =>
     // Without a city, the heights start at the sea.
     hasCity ? inTime(city.surfaceHeights(points)) : Promise.resolve(points.map(() => null));

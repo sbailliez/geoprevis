@@ -53,7 +53,7 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 
 `check` and `render` use all shots. `--shot <id>` selects one, and you can write it more than one time. `render`, `surface`, `shot` and `object` also accept `--tiles`, `--open-city` and `--export`.
 
-`place` sends the text to the [search service](../features/shots-and-cameras.md#what-the-search-sends), without a position. Write the city in the text. With `--json`, the answer has `places` and `credit`. Show the credit, "© OpenStreetMap contributors", with the results. If the text is a latitude and a longitude, the command gives them as numbers and sends nothing.
+`place` sends the text to the [search service](../features/shots-and-cameras.md#what-the-search-sends), without a position. Write the city in the text. With `--json`, the answer has `places` and `credit`. Show the credit, "© OpenStreetMap contributors", with the results. If the text is a position, the command gives its latitude and longitude as numbers and sends nothing. A position in a form that it cannot read is an error.
 
 ### Options of `shot`
 

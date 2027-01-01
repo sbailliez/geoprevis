@@ -92,7 +92,7 @@ The long side is always 36 mm, so a lens has the same angle of view along the lo
 
 The camera keeps its height above the city, in a range from 60 to 500 m, and its compass direction. The lens stays the same. The shot does not change until you press **Save view**.
 
-You can also type a latitude and a longitude, such as `40.7061, -73.9969` or `40.7061° N, 73.9969° W`. geoprevis then uses no search service.
+You can also type a latitude and a longitude, such as `40.7061, -73.9969` `40.7061° N, 73.9969° W` or `40°42'22"N 73°59'49"W`. geoprevis then uses no search service.
 
 If the city has no height at the place, or does not load there in 10 seconds, the camera stays and a message tells you why.
 

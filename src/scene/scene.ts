@@ -127,9 +127,10 @@ export class Scene {
     return this.opening;
   }
 
-  /** Waits for the first answer of the city. The result is false when the page has no city. */
+  /** Waits for the first answer of the city. The result is false when the page asks for no city. */
   async opened(): Promise<boolean> {
     await this.opening;
+    if (this.tiles.error) throw new Error(this.tiles.error);
     return this.hasCity;
   }
 

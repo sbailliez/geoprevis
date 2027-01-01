@@ -16,13 +16,38 @@ describe("coordinates", () => {
     expect(parseCoordinates("40.7061 -73.9969")).toEqual({ lat: 40.7061, lon: -73.9969 });
     expect(parseCoordinates("40.7061° N, 73.9969° W")).toEqual({ lat: 40.7061, lon: -73.9969 });
     expect(parseCoordinates("33.86°S 151.21°E")).toEqual({ lat: -33.86, lon: 151.21 });
+    for (const text of ["40.5, −73.25", "(40.5, -73.25)", "N 40.5, W 73.25", "W 73.25 N 40.5", "40.5;-73.25"])
+      expect(parseCoordinates(text), text).toEqual({ lat: 40.5, lon: -73.25 });
+    for (const text of ["40.7061 -74", "40 -74", "40°N 74°W"])
+      expect(parseCoordinates(text)?.lon, text).toBe(-74);
+    for (const text of [
+      `40°42'22.0"N 73°59'48.8"W`,
+      "40° 42′ 22″ N, 73° 59′ 48.8″ W",
+      "40°42.3667'N 73°59.8133'W",
+    ]) {
+      expect(parseCoordinates(text)?.lat, text).toBeCloseTo(40.70611, 4);
+      expect(parseCoordinates(text)?.lon, text).toBeCloseTo(-73.99689, 4);
+    }
   });
   it("leaves other text for the search", () => {
-    for (const text of ["Brooklyn Bridge", "5, rue de Rivoli", "10 5", "1,2,3", ""])
+    for (const text of [
+      "Brooklyn Bridge",
+      "5, rue de Rivoli",
+      "10 5",
+      "1,2,3",
+      "300 S 400 E",
+      "350 5th Ave",
+      "",
+    ])
       expect(parseCoordinates(text), text).toBeNull();
   });
   it("refuses numbers that are not on the earth", () => {
     expect(() => parseCoordinates("-73.9969, 400")).toThrow("longitude");
+    expect(() => parseCoordinates("40.7 N 120.5 S")).toThrow("Write");
+  });
+  it("refuses a position that it cannot read, so that the search service does not get it", () => {
+    for (const text of ["40.7061 73", "40 42 22 N 73 59 48 W", "40°42' 73°59' 12", "40.7061 -73.9969 12"])
+      expect(() => parseCoordinates(text), text).toThrow("Write the position as");
   });
 });
 
@@ -84,6 +109,18 @@ describe("the move to a place", () => {
     const state = start();
     const late = { opened: async () => true, surfaceHeights: () => new Promise<number[]>(() => undefined) };
     const result = expect(goToPlace(state, late, place)).rejects.toThrow("10 seconds");
+    await vi.advanceTimersByTimeAsync(10_001);
+    await result;
+    vi.useRealTimers();
+    expect(state.view).toBe(view);
+  });
+  it("does not move when the city does not load at all, or does not answer", async () => {
+    vi.useFakeTimers();
+    const state = start();
+    const failed = { ...city([]), opened: () => Promise.reject(new Error("No access to the city")) };
+    await expect(goToPlace(state, failed, place)).rejects.toThrow("No access to the city");
+    const silent = { ...city([]), opened: () => new Promise<boolean>(() => undefined) };
+    const result = expect(goToPlace(state, silent, place)).rejects.toThrow("10 seconds");
     await vi.advanceTimersByTimeAsync(10_001);
     await result;
     vi.useRealTimers();

@@ -320,6 +320,41 @@ describe("a drag of an object", () => {
     expect([state.project, state.t]).toEqual([before, t]);
   });
 
+  it("moves the selected point, also when it is at the same place as A or B", () => {
+    for (const at of [60, 80]) {
+      setUp("sedan", north(60), north(80));
+      state.editObject((o) => {
+        o.via = [north(at)];
+      });
+      const { start, end } = object();
+      state.selectPoint(0);
+      const from = page(north(at));
+      drag.start(from.x, from.y);
+      drag.move(from.x + 200, from.y, false);
+      drag.drop();
+      expect(distanceM(object().via?.[0] ?? camera, north(at))).toBeGreaterThan(5);
+      expect([object().start, object().end].map((p) => p && distanceM(p, north(0)))).toEqual(
+        [start, end].map((p) => p && distanceM(p, north(0))),
+      );
+    }
+  });
+
+  it("moves the end of a closed path at the end of the clip, and its start at the start", () => {
+    for (const t of [0, 1]) {
+      setUp("sedan", north(60), north(60));
+      state.editObject((o) => {
+        o.via = [north(80), { ...moveBy(camera, 80, 15), heightM: GROUND_M }];
+      });
+      state.setTime(t);
+      const from = page(north(60));
+      drag.start(from.x, from.y);
+      drag.move(from.x + 200, from.y, false);
+      drag.drop();
+      const moved = [object().start, object().end].map((p) => !!p && distanceM(p, north(60)) > 5);
+      expect(moved).toEqual([t === 0, t === 1]);
+    }
+  });
+
   it("turns the object with its path when A goes through B", () => {
     setUp("sedan", north(60), north(80));
     state.editObject((o) => {
