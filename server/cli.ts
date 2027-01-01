@@ -1,5 +1,8 @@
 #!/usr/bin/env node
+import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
+import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { importLegacy, readDefaultShots } from "../src/core/importLegacy.ts";
@@ -14,11 +17,16 @@ import {
   readSurface,
   renderShots,
 } from "./agentCommands.ts";
+import { loadConfig } from "./config.ts";
+import { hasGoogleAccess, NO_GOOGLE_ACCESS } from "./googleTiles.ts";
 import { createProjectServer, type ServerFolders } from "./projectServer.ts";
 import { PROJECT_FILE, ProjectStore } from "./projectStore.ts";
+import { makeSample, sampleCity } from "./sampleProject.ts";
 
 const HELP = `geoprevis: frame storyboard shots in a real 3D city
 
+  geoprevis sample [folder] [--port 8790]      Make a sample project in a fictional city and open it
+                                               Without a folder: ~/Documents/geoprevis/sample
   geoprevis new <folder>                       Make a new project
   geoprevis open <folder> [--port 8790]        Open a project in the browser
   geoprevis import <old folder> <new folder>   Import a project of the NYC 3D Scout editor
@@ -71,15 +79,31 @@ async function main(): Promise<void> {
     console.log(HELP);
     return;
   }
-  const folders = (folder: string): ServerFolders => ({
-    ...(values.tiles && { localTilesDir: resolve(values.tiles) }),
-    exportDir: resolve(values.export ?? join(folder, "exports")),
-  });
+  const folders = (folder: string): ServerFolders => {
+    const tiles = values.tiles ?? sampleCity(folder);
+    return {
+      ...(tiles && { localTilesDir: resolve(tiles) }),
+      exportDir: resolve(values.export ?? join(folder, "exports")),
+    };
+  };
   const extra = (used: number): void => {
     if (positionals.length > used) throw new Error(`I do not know "${positionals[used]}".\n\n${HELP}`);
   };
   if (command === "types") {
     console.log(await listTypes(positionals.slice(1).join(" "), values));
+  } else if (command === "sample") {
+    extra(2);
+    const dir = resolve(first ?? join(homedir(), "Documents", "geoprevis", "sample"));
+    const made = await makeSample(dir);
+    console.log(made ? `Made a fictional city and 3 shots in ${dir}` : `Your sample project is in ${dir}`);
+    await serve(dir, Number(values.port), folders(dir), (url) => {
+      const path = /\s/.test(dir) ? `"${dir}"` : dir;
+      console.log(`
+Press Play in the editor. Hold the mouse on the name of the shot to read what you can try.
+To stop, press Control+C. To open it again: npm run geoprevis -- open ${path}
+For a real city, see docs/installation.md`);
+      openBrowser(url);
+    });
   } else if (command === "new" && first) {
     extra(2);
     await create(resolve(first), emptyProject(basename(resolve(first))));
@@ -127,15 +151,40 @@ async function create(dir: string, project: Parameters<ProjectStore["create"]>[0
   console.log(`Made ${join(dir, PROJECT_FILE)}`);
 }
 
-async function serve(dir: string, port: number, folders: ServerFolders): Promise<void> {
+async function serve(
+  dir: string,
+  port: number,
+  folders: ServerFolders,
+  ready?: (url: string) => void,
+): Promise<void> {
   const store = new ProjectStore(dir);
   await store.read();
+  if (!folders.localTilesDir && !hasGoogleAccess(await loadConfig())) console.error(`${NO_GOOGLE_ACCESS}\n`);
   const app = await createProjectServer(store, folders);
   app.on("error", (error: NodeJS.ErrnoException) => {
     console.error(error.code === "EADDRINUSE" ? `Port ${port} is in use. Use --port.` : error.message);
     process.exitCode = 1;
   });
-  app.listen(port, "127.0.0.1", () => console.log(`Open http://127.0.0.1:${port}  (${dir})`));
+  app.listen(port, "127.0.0.1", () => {
+    const url = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+    console.log(`Open ${url}  (${dir})`);
+    ready?.(url);
+  });
+}
+
+/** Opens the page for a person. A script, an agent or CI has no terminal, and then this does nothing. */
+function openBrowser(url: string): void {
+  if (!process.stdin.isTTY || !process.stdout.isTTY || process.env.CI) return;
+  const [command, ...args] =
+    process.platform === "darwin"
+      ? ["open", url]
+      : process.platform === "win32"
+        ? ["cmd", "/c", "start", "", url]
+        : ["xdg-open", url];
+  // The terminal shows the address, so a computer without this program needs no message.
+  spawn(command as string, args, { stdio: "ignore", detached: true })
+    .on("error", () => undefined)
+    .unref();
 }
 
 main().catch((error: Error) => {

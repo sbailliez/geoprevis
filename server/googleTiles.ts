@@ -13,6 +13,14 @@ const ROOT_REUSE_MS = 2 * 60 * 60 * 1000;
 const TOKEN_LIFETIME_MS = 10 * 60 * 1000;
 const FORWARDED_HEADERS = ["content-type", "cache-control", "expires", "etag", "last-modified"];
 
+/** The page and the terminal show this text to a person who did not give access to the city. */
+export const NO_GOOGLE_ACCESS = `No Google credential, so the city cannot load. You have 2 ways:
+1. Give access to the Google city: set GEOPREVIS_GOOGLE_API_KEY, or see docs/installation.md for your gcloud login.
+2. See the editor with a fictional city and no account: npm run geoprevis -- sample`;
+
+export const hasGoogleAccess = (config: Config): boolean =>
+  Boolean(config.googleApiKey || config.googleCloudProject);
+
 export type TokenSource = () => Promise<string>;
 
 const run = promisify(execFile);
@@ -131,9 +139,7 @@ export class GoogleTiles {
       return { target, headers: {} };
     }
     if (!this.config.googleCloudProject) {
-      throw new CredentialError(
-        "No Google credential. Set googleApiKey, or set googleCloudProject and run: gcloud auth login",
-      );
+      throw new CredentialError(NO_GOOGLE_ACCESS);
     }
     if (!this.token || Date.now() > this.token.expiresAt) {
       this.token = { value: this.tokenSource(), expiresAt: Date.now() + TOKEN_LIFETIME_MS };

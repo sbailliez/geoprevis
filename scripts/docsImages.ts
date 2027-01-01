@@ -5,85 +5,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
 import { createApp } from "../server/app.ts";
+import { WATER_M, writeDemoCity } from "../server/demoCity.ts";
 import { GoogleTiles } from "../server/googleTiles.ts";
 import { ProjectStore } from "../server/projectStore.ts";
-import { BUILT_IN_OBJECTS } from "../src/core/catalog.ts";
-import { moveBy } from "../src/core/geo.ts";
-import {
-  type CameraKey,
-  emptyProject,
-  type PlacedObject,
-  type Placement,
-  type Shot,
-} from "../src/core/model.ts";
-import { DEMO_CITY, WATER_M, writeDemoCity } from "./demoCity.ts";
+import { camera, FALL_SHOT, HELICOPTER_SHOT, object, shot } from "../server/sampleProject.ts";
+import { emptyProject, type Shot } from "../src/core/model.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const ASSETS = join(ROOT, "docs", "assets");
 
-const at = (east: number, north: number, up: number) => {
-  const { lat, lon } = moveBy(DEMO_CITY, north, east);
-  return { lat, lon, heightM: DEMO_CITY.heightM + up };
-};
-const camera = (
-  e: number,
-  n: number,
-  up: number,
-  heading: number,
-  pitch: number,
-  lensMm = 24,
-): CameraKey => ({
-  ...at(e, n, up),
-  heading,
-  pitch,
-  lensMm,
-});
-type Spot = [east: number, north: number, up: number, yaw: number];
-const place = ([e, n, up, yaw]: Spot): Placement => ({ ...at(e, n, up), yaw });
-function object(
-  definitionId: string,
-  start: Spot,
-  end?: Spot,
-  motion: PlacedObject["motion"] = "steady",
-): PlacedObject {
-  const definition = BUILT_IN_OBJECTS.find((d) => d.id === definitionId);
-  if (!definition) throw new Error(`No type ${definitionId}`);
-  const { name, sizeM } = definition;
-  const id = `${definitionId}-1`;
-  return {
-    id,
-    label: name,
-    definitionId,
-    sizeM,
-    start: place(start),
-    ...(end && { end: place(end) }),
-    motion,
-  };
-}
-const shot = (
-  id: string,
-  name: string,
-  cameraStart: CameraKey,
-  objects: PlacedObject[],
-  cameraEnd?: CameraKey,
-): Shot => ({
-  id,
-  name,
-  notes: "",
-  clipSeconds: 4,
-  cameraStart,
-  ...(cameraEnd && { cameraEnd }),
-  objects,
-});
-
 const SHOTS: Shot[] = [
-  shot(
-    "1A",
-    "Helicopter over the park",
-    camera(-70, -560, 95, 14, -5),
-    [object("aw139", [-22, -465, 84, 62], [40, -430, 92, 62])],
-    camera(-40, -520, 100, 14, -5),
-  ),
+  { ...HELICOPTER_SHOT, notes: "" },
   shot("2A", "Avenue at street level", camera(4, -335, 2.2, 0, 3), [
     object("bus", [-3.5, -309, 0, 180]),
     object("taxi", [8.5, -318, 0, 0]),
@@ -96,9 +28,7 @@ const SHOTS: Shot[] = [
     object("tugboat", [690, -455, WATER_M, 60]),
     object("nyc-ferry", [770, -440, WATER_M, 285]),
   ]),
-  shot("4A", "Fall from a roof", camera(0, -326, 14.5, 18, 0), [
-    object("human", [12, -290, 27, 200], [12, -290, 0.15, 200], "fall"),
-  ]),
+  { ...FALL_SHOT, id: "4A", notes: "" },
 ];
 
 async function main(): Promise<void> {

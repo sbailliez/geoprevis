@@ -37,6 +37,10 @@ npm run geoprevis -- open ~/Documents/geoprevis/my-film --tiles ~/tiles/my-city
 
 The folder must contain a `tileset.json` file in the [3D Tiles](https://www.ogc.org/standards/3dtiles/) format. The tileset must have its true position on the earth. geoprevis then sends no request to Google, and the exported images always contain the city.
 
+## The Fictional City of the Sample
+
+`npm run geoprevis -- sample` makes a small fictional city in the folder `city` of the sample project. The file `city/SAMPLE.txt` marks it. While that file is there, each command uses this city for the project, without `--tiles`. An exported image contains the city, and you can send it to a model.
+
 ## Credits
 
 The picture shows the owners of the data at the bottom. Exported images with the Google city contain the same text. Do not remove it.
