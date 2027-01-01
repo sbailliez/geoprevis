@@ -144,3 +144,9 @@ Start at the [documentation index](docs/README.md), or give [llms.txt](docs/llms
 - **Customize:** [Configuration](docs/customize/configuration.md) &middot; [Object Types](docs/customize/object-types.md)
 - **Reference:** [Command Line](docs/reference/cli.md) &middot; [Object Catalog](docs/reference/catalog.md) &middot; [Motion and Sources](docs/reference/motion.md) &middot; [Project Format](docs/reference/project-format.md) &middot; [Export Data](docs/reference/export-data.md) &middot; [Server API](docs/reference/server-api.md)
 - **Internals:** [Architecture](docs/ARCHITECTURE.md) &middot; [Known Limits](docs/LIMITS.md) &middot; [Development](docs/development.md)
+
+## License
+
+geoprevis uses the [Apache License 2.0](LICENSE). Copyright 2026 Stephane Bailliez.
+
+The license is for the code and the documentation of this repository. It does not include the Google tiles: you need your own access, and the [terms of Google](https://developers.google.com/maps/documentation/tile/policies) apply.
