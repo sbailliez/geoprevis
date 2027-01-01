@@ -54,7 +54,7 @@ A type is data: a size, speeds and a list of parts. `solids.ts` makes closed sol
 
 ## Export
 
-`src/scene/capture.ts` sets the scene to 1920 × 1080 with a fixed level of detail. It waits until no tile is missing, and takes the picture without the labels. Then it puts each setting back. `src/core/exportShot.ts` calculates the data. A browser test compares the pixels of the guide with the position in the data.
+`src/scene/capture.ts` sets the scene to the size of the frame format with a fixed level of detail. `src/core/frame.ts` has the sizes. It waits until no tile is missing, and takes the picture without the labels. Then it puts each setting back. `src/core/exportShot.ts` calculates the data. A browser test compares the pixels of the guide with the position in the data.
 
 ## Commands for Agents
 

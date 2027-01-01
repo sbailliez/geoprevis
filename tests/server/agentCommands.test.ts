@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -102,4 +102,29 @@ it("lists the types with their size", async () => {
   expect(bus.shape).toBeUndefined();
   expect(await geoprevis("types", "bus")).not.toContain("Airbus");
   expect(await geoprevis("types", "copter")).toContain("aw139");
+});
+
+it("makes a project with a frame format, then changes it", async () => {
+  const text = () => readFile(join(dir, "project.json"), "utf8");
+  const before = await text();
+  expect(before).not.toContain("frame");
+  await geoprevis("object", dir, "1A", "sedan", "--at", "50,25,-10");
+  expect(await geoprevis("check", dir)).not.toContain("it is not in the frame");
+  expect(await geoprevis("frame", dir, "9:16")).toContain("1080 × 1920");
+  expect(await geoprevis("check", dir)).toContain("WARNING  sedan-1: it is not in the frame");
+  expect(JSON.parse(await geoprevis("check", dir, "--json")).frame).toBe("9:16");
+  await geoprevis("object", dir, "1A", "sedan-1", "--remove");
+  await geoprevis("frame", dir, "16:9");
+  expect(await text()).toBe(before);
+
+  const high = `${dir}-high`;
+  await geoprevis("new", high, "--frame", "9:16");
+  expect(JSON.parse(await geoprevis("frame", high, "--json"))).toMatchObject({
+    frame: "9:16",
+    sensorWidthMm: 20.25,
+  });
+  expect(await failure("new", `${dir}-wrong`, "--frame", "3:2")).toContain("Formats: 16:9, 9:16");
+  expect(await failure("frame", dir, "3:2")).toContain("Formats: 16:9, 9:16");
+  expect(await failure("render", dir, "--frame", "9:16")).toContain("geoprevis frame");
+  expect(await text()).toBe(before);
 });

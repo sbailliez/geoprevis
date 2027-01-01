@@ -20,7 +20,7 @@ title: "Export"
 | `<shot>_end_guide.jpg`   | The view at B with the objects, if something moves                                               |
 | `<shot>_shot.json`       | The cameras, the objects, their positions in the frame, their speeds and the credits of the city |
 
-The images are 1920 × 1080. They do not contain paths, labels or the panel. The city image and the guide have the same camera, so you can put one on the other. [Export data](../reference/export-data.md) explains the JSON file.
+The images are 1920 × 1080, or the size of [the frame of the project](shots-and-cameras.md#select-the-frame). They do not contain paths, labels or the panel. The city image and the guide have the same camera, so you can put one on the other. [Export data](../reference/export-data.md) explains the JSON file.
 
 To use these files with an image or video model, see [Reference frames for Nano Banana and Veo](reference-frames.md).
 
@@ -44,4 +44,4 @@ The setting `exportCityImage` is only for a person who has the permission of Goo
 { "exportCityImage": true }
 ```
 
-Each image with the city then contains the credits of the data owners. Without this setting, the server refuses the city images, also when a different program sends them.
+Each image with the city then contains the credits of the data owners. In a narrow image, they use more than one line. Without this setting, the server refuses the city images, also when a different program sends them.

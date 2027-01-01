@@ -493,6 +493,9 @@ section > button {
   gap: 6px;
   margin: 5px 0;
 }
+.field small {
+  color: var(--weak);
+}
 .field input[type="range"] {
   flex: 1;
   min-width: 0;

@@ -1,5 +1,5 @@
 import { type Cesium3DTileset, Color, type Viewer } from "cesium";
-import { EXPORT_HEIGHT, EXPORT_WIDTH } from "../core/exportShot.ts";
+import { FRAMES, type FrameFormat } from "../core/frame.ts";
 import type { Shot } from "../core/model.ts";
 
 /**
@@ -36,8 +36,10 @@ export async function captureWith(
   pose: (shot: Shot, t: number, withObjects: boolean) => void,
   pending: () => number,
   work: (camera: CaptureCamera) => Promise<void>,
+  format: FrameFormat,
 ): Promise<void> {
   const { scene } = viewer;
+  const { widthPx, heightPx, aspect } = FRAMES[format];
   const { skyBox, skyAtmosphere, sun, moon } = scene;
   const sky = [skyBox, skyAtmosphere, sun, moon].filter((item) => item !== undefined);
   const before = {
@@ -87,9 +89,9 @@ export async function captureWith(
       render();
       render();
       const picture = document.createElement("canvas");
-      picture.width = EXPORT_WIDTH;
-      picture.height = EXPORT_HEIGHT;
-      picture.getContext("2d")?.drawImage(scene.canvas, 0, 0, EXPORT_WIDTH, EXPORT_HEIGHT);
+      picture.width = widthPx;
+      picture.height = heightPx;
+      picture.getContext("2d")?.drawImage(scene.canvas, 0, 0, widthPx, heightPx);
       return picture;
     },
   };
@@ -97,12 +99,12 @@ export async function captureWith(
   try {
     viewer.useDefaultRenderLoop = false;
     viewer.entities.show = false;
-    frame.style.width = `${EXPORT_WIDTH / ratio}px`;
-    frame.style.height = `${EXPORT_HEIGHT / ratio}px`;
+    frame.style.width = `${widthPx / ratio}px`;
+    frame.style.height = `${heightPx / ratio}px`;
     viewer.resolutionScale = ratio / window.devicePixelRatio;
     viewer.resize();
     const { width, height } = scene.canvas;
-    if (Math.abs(width / height - EXPORT_WIDTH / EXPORT_HEIGHT) > 0.005) {
+    if (Math.abs(width / height / aspect - 1) > 0.003) {
       throw new Error(`the picture has the wrong shape, ${width} × ${height}`);
     }
     if (tileset) {

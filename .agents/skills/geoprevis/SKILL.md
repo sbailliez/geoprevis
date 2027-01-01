@@ -19,7 +19,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 
 ## Work in This Order
 
-1. **Find the project.** Ask for its folder, or make one: `geoprevis new <folder>`. Read it: `geoprevis check <folder> --json`.
+1. **Find the project.** Ask for its folder, or make one: `geoprevis new <folder>`. For a vertical film, add `--frame 9:16`. Read it: `geoprevis check <folder> --json`.
 2. **Find the types:** `geoprevis types bus --json`. Use the `id`. Do not guess a size or a speed.
 3. **Make the shot.** You must have the latitude and the longitude of the camera.
 
@@ -49,6 +49,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 - `--speed` with `--direction` calculates position B. The height stays the same, but an object that you put on `surface` in the same command stays on the surface. For a different height, use `--to`.
 - For a fall, use `--motion fall`. Without `--to`, the object falls to the surface below it. For a jump or a throw, use `--motion arc --to <forward,right,up>`.
 
+- All shots have one frame format: `16:9`, `9:16`, `2.39:1`, `1:1` or `4:5`. `geoprevis frame <folder> 9:16` changes it for the complete project. Do this only when the user asks, then run `check`, because an object can now be outside the frame.
 - `geoprevis surface <folder> <shot> 30,-4 80,-30` gives the height of the city at each position (forward,right) and changes nothing. Use it to find a street or a clear path. One command can have many positions and makes one root request.
 - `track` in the JSON answer gives the position and the part in the frame at 5 times of the clip. The exported images show only A and B.
 

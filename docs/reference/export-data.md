@@ -15,7 +15,7 @@ See a [complete example](../assets/example-shot.json) from the demo project.
 | `schemaVersion`                        | `1`                                                                                            |
 | `exportedAt`                           | Time of the export, in UTC                                                                     |
 | `shot`, `name`, `notes`, `clipSeconds` | The same values as in the project                                                              |
-| `image`                                | `widthPx`, `heightPx` and `sensorWidthMm`                                                      |
+| `image`                                | `widthPx`, `heightPx` and `sensorWidthMm`, from [the frame](../features/shots-and-cameras.md#select-the-frame) |
 | `city`                                 | `source` (`google` or `local`), `inImages`, `credits`, and `failedTiles` since the page opened |
 | `cameraSpeedMps`                       | Average speed of the camera, if it has an end                                                  |
 | `moments`                              | One entry for A, and one for B if something moves                                              |
@@ -25,7 +25,7 @@ See a [complete example](../assets/example-shot.json) from the demo project.
 
 Each moment has its `name` (`A` or `B`), its time in `seconds`, and the names of its images in `cityFile` and `guideFile`.
 
-- **`camera`** has the values of the project, plus `aboveSeaLevelM` and `horizontalFovDegrees`.
+- **`camera`** has the values of the project, plus `aboveSeaLevelM` and `horizontalFovDegrees`. This angle is for the width of the image, also when the height is larger.
 - **`objects`** has the `id`, the `place` and the `frame` of each object.
 
 The `frame` tells you where the object is in the image:
@@ -39,7 +39,7 @@ The `frame` tells you where the object is in the image:
 
 `frame` is `null` when a part of the object is behind the camera.
 
-To convert to pixels, multiply `xPercent` by 19.2 and `yPercent` by 10.8.
+To convert to pixels, multiply `xPercent` by `widthPx` / 100 and `yPercent` by `heightPx` / 100.
 
 ## `objects`
 

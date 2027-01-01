@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { allDefinitions } from "../../src/core/catalog.ts";
 import { exportConflict, exportData, exportFileKind, exportMoments } from "../../src/core/exportShot.ts";
+import type { FrameFormat } from "../../src/core/frame.ts";
 import { moveBy } from "../../src/core/geo.ts";
 import { emptyProject, type Shot } from "../../src/core/model.ts";
 
@@ -53,8 +54,15 @@ describe("export files", () => {
 
 describe("export data", () => {
   const city = { source: "local", inImages: true, credits: "", failedTiles: 0 } as const;
-  const data = (s: Shot) =>
-    exportData(s, allDefinitions(emptyProject("x")), exportMoments(s, true), city, "2027-01-01T00:00:00Z");
+  const data = (s: Shot, frame: FrameFormat = "16:9") =>
+    exportData(
+      s,
+      allDefinitions(emptyProject("x")),
+      exportMoments(s, true),
+      city,
+      "2027-01-01T00:00:00Z",
+      frame,
+    );
 
   it("gives the lens, the position in the frame and the speed", () => {
     const end = { ...moveBy(start, 0, 8), yaw: 90 };
@@ -65,6 +73,17 @@ describe("export data", () => {
     expect(result.moments[1]?.objects[0]?.place.yaw).toBe(90);
     expect(result.objects[0]).toMatchObject({ type: "Person, 6 ft", averageSpeedMps: 2 });
     expect(result.objects[0]?.motionNotes[0]?.text).toContain("8 m at 4.5 mph");
+  });
+
+  it("gives the picture, the sensor and the angle of the frame format", () => {
+    const place = { ...moveBy(camera, 100, 40), yaw: 0 };
+    const s = shot({ objects: [{ ...person, motion: "steady", start: place }] });
+    const high = data(s, "9:16");
+    expect(high.image).toEqual({ widthPx: 1080, heightPx: 1920, sensorWidthMm: 20.25 });
+    expect(high.moments[0]?.camera.horizontalFovDegrees).toBeCloseTo(31.42, 2);
+    expect(high.moments[0]?.objects[0]?.frame?.visible).toBe(false);
+    expect(data(s).image).toEqual({ widthPx: 1920, heightPx: 1080, sensorWidthMm: 36 });
+    expect(data(s).moments[0]?.objects[0]?.frame?.visible).toBe(true);
   });
 
   it("tells when an object is outside the frame or behind the camera", () => {

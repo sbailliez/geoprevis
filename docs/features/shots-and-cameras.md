@@ -46,9 +46,21 @@ The camera does not go below 1 m above the sea. For an exact value, use the fiel
 - **Height** is above sea level, in feet.
 - **Heading** is a compass direction. 0° is true north and 90° is east.
 - **Tilt** is 0° at the horizon. A negative value looks down.
-- **Lens** is for a sensor with a width of 36 mm. Use a button, or type a value from 4 to 1200 mm.
+- **Lens** is for a sensor with a long side of 36 mm. Use a button, or type a value from 4 to 1200 mm.
 
-The frame is always 16:9.
+## Select the Frame
+
+The buttons of **Frame** set the format of the images. The format belongs to the project, so it changes all shots. The cameras and the objects do not move.
+
+| Frame      | Exported image | Sensor          | Compared with 16:9                                |
+| ---------- | -------------- | --------------- | ------------------------------------------------- |
+| **16:9**   | 1920 × 1080    | 36 × 20.25 mm   | A new project has this format                     |
+| **9:16**   | 1080 × 1920    | 20.25 × 36 mm   | The camera is turned. You see less at the sides   |
+| **2.39:1** | 1920 × 804     | 36 × 15.08 mm   | The same width. You see less at the top and below |
+| **1:1**    | 1920 × 1920    | 36 × 36 mm      | The same width. You see more at the top and below |
+| **4:5**    | 1536 × 1920    | 28.8 × 36 mm    | You see less at the sides, but more at the top and below |
+
+The long side is always 36 mm, so a lens has the same angle of view along the long side in each format. After a change of the format, look at each shot again: an object can now be outside the frame.
 
 ## Play the Shot
 

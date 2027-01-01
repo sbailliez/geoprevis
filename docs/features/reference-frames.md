@@ -283,7 +283,7 @@ Some details are different. The far shore has more buildings than the guide, and
 ## Settings That Agree
 
 - **Length.** The buttons **4**, **6** and **8** are the lengths that Veo 3.1 accepts.
-- **Format.** Each guide is 16:9. Nano Banana and Veo both have this format.
+- **Format.** A guide has [the frame of the project](shots-and-cameras.md#select-the-frame). The examples use 16:9, and Nano Banana and Veo both have this format. For a different frame, read the page of the model first, and change `aspectRatio` or `aspect_ratio` in the program.
 - **Movement.** A clip with a first and a last frame goes well with one simple movement. Divide a complex action into two shots.
 - **Warnings.** Correct each ⚠ in the editor first. If the movement is not possible, the model must invent something between the frames.
 

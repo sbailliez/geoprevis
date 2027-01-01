@@ -1,5 +1,6 @@
 import { normalizeDegrees } from "../core/angles.ts";
 import { sameView } from "../core/camera.ts";
+import { FRAME_FORMATS, FRAMES, frameOf, setFrame } from "../core/frame.ts";
 import { aboveSeaLevelM, seaLevelM } from "../core/geo.ts";
 import { CLIP_SECONDS, LENSES_MM } from "../core/model.ts";
 import { feetToMeters, metersToFeet } from "../core/units.ts";
@@ -32,6 +33,20 @@ export function cameraPanel(state: AppState): Page {
       shot.clipSeconds = Math.min(600, seconds);
     }),
   );
+  const formats = FRAME_FORMATS.map((format) => {
+    const { widthPx, heightPx } = FRAMES[format];
+    const item = button(format, `Frame ${format} for all shots, ${widthPx} × ${heightPx} pixels`, () => {
+      if (format !== frameOf(state.project)) state.edit((project) => setFrame(project, format));
+    });
+    return { format, item };
+  });
+  const frame = h(
+    "div",
+    { className: "field" },
+    h("span", { textContent: "Frame" }),
+    h("div", { className: "segments" }, ...formats.map((f) => f.item)),
+    h("small", { textContent: "all shots" }),
+  );
   return {
     element: h(
       "div",
@@ -41,7 +56,7 @@ export function cameraPanel(state: AppState): Page {
         h("div", { className: "moments" }, ...cards.map((c) => c.element)),
         clip.element,
       ),
-      section("Camera", height.element, heading.element, pitch.element, lens.element),
+      section("Camera", height.element, heading.element, pitch.element, lens.element, frame),
     ),
     update() {
       const { view, shot } = state;
@@ -51,6 +66,7 @@ export function cameraPanel(state: AppState): Page {
       pitch.show(view.pitch);
       lens.show(view.lensMm);
       clip.show(shot?.clipSeconds);
+      for (const { format, item } of formats) item.ariaPressed = `${format === frameOf(state.project)}`;
     },
   };
 }

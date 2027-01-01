@@ -1,12 +1,10 @@
 import { toDegrees } from "./angles.ts";
 import { cameraAt, type FramePosition, horizontalFov, projectObject } from "./camera.ts";
 import { definitionFor } from "./catalog.ts";
+import { FRAMES, type FrameFormat } from "./frame.ts";
 import { aboveSeaLevelM, distanceM } from "./geo.ts";
-import { type ObjectDefinition, SENSOR_WIDTH_MM, type Shot } from "./model.ts";
+import type { ObjectDefinition, Shot } from "./model.ts";
 import { describeMotion, placementAt } from "./motion.ts";
-
-export const EXPORT_WIDTH = 1920;
-export const EXPORT_HEIGHT = 1080;
 
 /** One moment of the shot: A at t = 0 or B at t = 1. */
 export interface ExportMoment {
@@ -85,7 +83,9 @@ export function exportData(
   moments: ExportMoment[],
   city: CityInfo,
   exportedAt: string,
+  frame: FrameFormat,
 ) {
+  const { widthPx, heightPx, sensorWidthMm } = FRAMES[frame];
   const speed = (meters: number): number => round(meters / shot.clipSeconds, 2);
   return {
     schemaVersion: 1,
@@ -94,7 +94,7 @@ export function exportData(
     name: shot.name,
     notes: shot.notes,
     clipSeconds: shot.clipSeconds,
-    image: { widthPx: EXPORT_WIDTH, heightPx: EXPORT_HEIGHT, sensorWidthMm: SENSOR_WIDTH_MM },
+    image: { widthPx, heightPx, sensorWidthMm },
     city,
     ...(shot.cameraEnd && { cameraSpeedMps: speed(distanceM(shot.cameraStart, shot.cameraEnd)) }),
     moments: moments.map(({ name, t, cityFile, guideFile }) => {
@@ -107,12 +107,12 @@ export function exportData(
         camera: {
           ...camera,
           aboveSeaLevelM: round(aboveSeaLevelM(camera), 2),
-          horizontalFovDegrees: round(toDegrees(horizontalFov(camera.lensMm)), 2),
+          horizontalFovDegrees: round(toDegrees(horizontalFov(camera.lensMm, frame)), 2),
         },
         objects: shot.objects.map((object) => {
           const { definition } = definitionFor(object, definitions);
           const place = placementAt(object, t, shot.clipSeconds, definition.terminalMps);
-          const at = projectObject(camera, place, object.sizeM);
+          const at = projectObject(camera, place, object.sizeM, frame);
           return {
             id: object.id,
             place: { ...place, aboveSeaLevelM: round(aboveSeaLevelM(place), 2) },

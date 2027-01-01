@@ -14,7 +14,7 @@ npm run geoprevis -- <command>
 
 | Command                            | Result                                                                                  |
 | ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `new <folder>`                     | Makes the folder and an empty `project.json`. It does not replace a project that exists |
+| `new <folder>`                     | Makes the folder and an empty `project.json`. It does not replace a project that exists. `--frame 9:16` sets [the frame](../features/shots-and-cameras.md#select-the-frame) |
 | `open <folder>`                    | Starts the server for this project and shows its address                                |
 | `import <old folder> <new folder>` | Makes a new project from a project of the NYC 3D Scout editor                           |
 | `--help`                           | Shows the commands                                                                      |
@@ -37,6 +37,7 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 | --- | --- |
 | `types [words]` | The object types that have each word in their name, category or tags, with their size and speeds. `--project <folder>` includes the types of a project |
 | `check <folder>` | The facts and the warnings of each shot. It does not load the city |
+| `frame <folder> [format]` | Changes the frame of all shots to `16:9`, `9:16`, `2.39:1`, `1:1` or `4:5`. Without a format, it only shows the frame |
 | `render <folder>` | The same files as **Export**. `--no-city` draws only the objects |
 | `surface <folder> <shot> <forward,right>...` | The height of the city at one or more positions from camera A. It changes nothing |
 | `shot <folder> <shot>` | Makes a shot, or changes the options that you give |
@@ -81,7 +82,7 @@ npm run -s geoprevis -- object my-film 1A aw139 --at 120,-40,40 --speed 60kn --d
 
 ### The Answer
 
-`check`, `shot` and `object` give the same facts as [the data of an export](export-data.md), without the city. They also give:
+`check`, `shot` and `object` give the same facts as [the data of an export](export-data.md), without the city. The JSON answer of `check` also gives the `frame` of the project. Each shot also has:
 
 | Field | Content |
 | --- | --- |

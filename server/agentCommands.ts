@@ -3,6 +3,7 @@ import type { ParseArgsConfig } from "node:util";
 import { addObject } from "../src/core/addObject.ts";
 import { normalizeDegrees } from "../src/core/angles.ts";
 import { allDefinitions, describeType, searchDefinitions } from "../src/core/catalog.ts";
+import { FRAMES, frameOf, parseFrame, setFrame } from "../src/core/frame.ts";
 import { type GeoPoint, seaLevelM } from "../src/core/geo.ts";
 import {
   type CameraKey,
@@ -110,7 +111,7 @@ function findShot(project: Project, id: string): Shot {
 export async function checkShots(store: ProjectStore, options: Options): Promise<string> {
   const { project } = await store.read();
   const reports = selectShots(project, options.shot).map((shot) => shotReport(shot, project));
-  if (options.json) return json({ project: project.name, shots: reports });
+  if (options.json) return json({ project: project.name, frame: frameOf(project), shots: reports });
   return reports.map(reportText).join("\n\n") || "The project has no shots";
 }
 
@@ -193,6 +194,23 @@ async function change(
     throw new Error("Another program changed the project during this command. Run the command again.");
   }
   return checked;
+}
+
+/** Changes the frame format of all shots, or only shows it when there is no new format. */
+export async function editFrame(
+  store: ProjectStore,
+  folders: ServerFolders,
+  format: string | undefined,
+  options: Options,
+): Promise<string> {
+  const project =
+    format === undefined
+      ? (await store.read()).project
+      : await change(store, folders, (draft) => setFrame(draft, parseFrame(format)));
+  const frame = frameOf(project);
+  const { widthPx, heightPx, sensorWidthMm } = FRAMES[frame];
+  if (options.json) return json({ frame, widthPx, heightPx, sensorWidthMm });
+  return `Frame ${frame}, ${widthPx} × ${heightPx} pixels`;
 }
 
 /** Gives the height of the city at positions from camera A. It changes nothing. */

@@ -69,7 +69,7 @@ npm run -s geoprevis -- render my-film --shot 1A --json
 
 ## Permissions
 
-An agent can run its commands in a sandbox. `types` and `check` only read files. `shot` and `object` write the project file. `render`, `surface`, and each height with `surface` also start Chrome and a server on `127.0.0.1`. If the sandbox stops them, permit the command when the agent asks.
+An agent can run its commands in a sandbox. `types` and `check` only read files. `shot`, `object` and `frame <folder> <format>` write the project file. `render`, `surface`, and each height with `surface` also start Chrome and a server on `127.0.0.1`. If the sandbox stops them, permit the command when the agent asks.
 
 If the film is not in the folder of the agent, give access to it:
 

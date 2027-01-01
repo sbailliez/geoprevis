@@ -48,10 +48,14 @@ A project is a folder with one `project.json` file. It is plain text, so you can
 | `heightM`        | Meters above the WGS84 ellipsoid. This is **not** the height above sea level |
 | `heading`, `yaw` | Compass degrees. 0 is true north, 90 is east                                 |
 | `pitch`          | Degrees. 0 is the horizon, −90 is straight down                              |
-| `lensMm`         | Focal length for a sensor with a width of 36 mm                              |
+| `lensMm`         | Focal length for a sensor with a long side of 36 mm                          |
 | `clipSeconds`    | Seconds                                                                      |
 
 In New York, sea level is approximately 33 m below the ellipsoid. An object at sea level thus has a `heightM` of approximately −33. The editor shows feet above sea level, and it converts with the EGM96 model.
+
+## Frame
+
+The optional field `frame` of the project is the format of all images: `"16:9"`, `"9:16"`, `"2.39:1"`, `"1:1"` or `"4:5"`. Without it, the format is 16:9. The editor removes the field when you select 16:9. [Select the frame](../features/shots-and-cameras.md#select-the-frame) gives the size of each format.
 
 ## Fields of a Shot
 

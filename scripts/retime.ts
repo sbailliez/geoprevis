@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { cameraAt, projectObject } from "../src/core/camera.ts";
 import { BUILT_IN_OBJECTS } from "../src/core/catalog.ts";
 import type { exportData } from "../src/core/exportShot.ts";
+import { FRAME_FORMATS, FRAMES } from "../src/core/frame.ts";
 import { placementAt } from "../src/core/motion.ts";
 import { retime, type TimePoint } from "../src/core/retime.ts";
 
@@ -28,13 +29,16 @@ function plannedPositions(data: ShotData, id: string | undefined, vertical: bool
   const start = a?.objects.find((o) => o.id === object?.id)?.place;
   const end = b?.objects.find((o) => o.id === object?.id)?.place;
   if (!a || !b || !object || !start || !end) throw new Error("The shot has no such object that moves");
+  const { widthPx, heightPx } = data.image;
+  const format = FRAME_FORMATS.find((f) => FRAMES[f].widthPx === widthPx && FRAMES[f].heightPx === heightPx);
+  if (!format) throw new Error(`I do not know the image size ${widthPx} × ${heightPx} of the data file`);
   const { terminalMps } = BUILT_IN_OBJECTS.find((d) => d.name === object.type) ?? {};
   const motion = object.motion === "fall" || object.motion === "arc" ? object.motion : "steady";
   return Array.from({ length: PLAN_STEPS + 1 }, (_, i) => {
     const t = i / PLAN_STEPS;
     const camera = cameraAt({ cameraStart: a.camera, cameraEnd: b.camera }, t);
     const place = placementAt({ start, end, motion }, t, data.clipSeconds, terminalMps);
-    const frame = projectObject(camera, place, object.sizeM);
+    const frame = projectObject(camera, place, object.sizeM, format);
     if (!frame) throw new Error("The object goes behind the camera");
     return vertical ? frame.yPercent : frame.xPercent;
   });

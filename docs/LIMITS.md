@@ -40,7 +40,7 @@ This page tells you what geoprevis does not do, or does only in part.
 
 | Limit                                                        | Result                                                             |
 | ------------------------------------------------------------ | ------------------------------------------------------------------ |
-| The frame is 16:9                                            | There is no setting for a different format                         |
+| The frame format belongs to the project                      | All shots have the same format. Use 2 projects for 2 formats       |
 | You cannot rename, copy, sort or remove a shot in the editor | Edit `project.json`. The command `shot --remove` removes a shot    |
 | `check` and the warnings do not know the buildings. An object can be in the frame and behind a building | Look at the shot in the editor |
 | Undo starts again after a reload                             | Use a copy from [the history](reference/project-format.md#history) |

@@ -14,10 +14,11 @@ import {
   Viewer,
 } from "cesium";
 import { toRadians } from "../core/angles.ts";
-import { cameraAt, horizontalFov } from "../core/camera.ts";
+import { cameraAt, longSideFov } from "../core/camera.ts";
 import { allDefinitions, definitionFor } from "../core/catalog.ts";
+import { FRAMES, type FrameFormat, frameOf } from "../core/frame.ts";
 import type { GeoPoint } from "../core/geo.ts";
-import { type CameraKey, FRAME_ASPECT, type Shot } from "../core/model.ts";
+import type { CameraKey, Shot } from "../core/model.ts";
 import { placementAt } from "../core/motion.ts";
 import type { AppState, Detail } from "../state.ts";
 import { type CaptureCamera, captureWith } from "./capture.ts";
@@ -44,6 +45,7 @@ export class Scene {
   private readonly state: AppState;
   private readonly frame: HTMLElement;
   private readonly fitFrame: () => void;
+  private fitted: FrameFormat | undefined;
   private capturing = false;
   private readonly objects: ObjectRenderer;
   private tileset: Cesium3DTileset | undefined;
@@ -82,9 +84,11 @@ export class Scene {
     // The canvas always has the shape of the export frame. Thus the lens is correct in each window.
     this.fitFrame = (): void => {
       if (this.capturing) return;
-      const width = Math.min(stage.clientWidth, stage.clientHeight * FRAME_ASPECT);
+      this.fitted = frameOf(state.project);
+      const { aspect } = FRAMES[this.fitted];
+      const width = Math.min(stage.clientWidth, stage.clientHeight * aspect);
       frame.style.width = `${Math.floor(width)}px`;
-      frame.style.height = `${Math.floor(width / FRAME_ASPECT)}px`;
+      frame.style.height = `${Math.floor(width / aspect)}px`;
       this.viewer.resize();
       this.viewer.scene.requestRender();
     };
@@ -122,7 +126,8 @@ export class Scene {
 
   draw(): void {
     if (this.capturing) return;
-    const { view, detail, version } = this.state;
+    const { view, detail, version, project } = this.state;
+    if (this.fitted !== frameOf(project)) this.fitFrame();
     this.pointCamera(view);
     if (this.tileset) this.tileset.maximumScreenSpaceError = DETAIL_ERROR[detail];
     const { shot, t } = this.state;
@@ -139,7 +144,7 @@ export class Scene {
   }
 
   /** Runs the work with the scene in the export size. The page does not draw its own view during this time. */
-  async capture(work: (camera: CaptureCamera) => Promise<void>): Promise<void> {
+  async capture(work: (camera: CaptureCamera) => Promise<void>, format: FrameFormat): Promise<void> {
     if (this.capturing) throw new Error("An export runs now");
     this.capturing = true;
     const pose = (shot: Shot, t: number, withObjects: boolean): void => {
@@ -147,7 +152,8 @@ export class Scene {
       this.objects.show(withObjects ? this.objectsOf(shot, t).filter((object) => !object.ghost) : []);
     };
     try {
-      await captureWith(this.viewer, this.frame, this.tileset, pose, () => this.tiles.pending, work);
+      const pending = (): number => this.tiles.pending;
+      await captureWith(this.viewer, this.frame, this.tileset, pose, pending, work, format);
     } finally {
       this.capturing = false;
       this.fitFrame();
@@ -167,7 +173,8 @@ export class Scene {
       destination: Cartesian3.fromDegrees(view.lon, view.lat, view.heightM),
       orientation: { heading: toRadians(view.heading), pitch: toRadians(view.pitch), roll: 0 },
     });
-    (camera.frustum as PerspectiveFrustum).fov = horizontalFov(view.lensMm);
+    // For Cesium, this is the angle of the long side: horizontal in a wide frame, and vertical in a high frame.
+    (camera.frustum as PerspectiveFrustum).fov = longSideFov(view.lensMm);
   }
 
   /** The point of the city below a position on the page. */

@@ -1,8 +1,7 @@
 import { z } from "zod";
+import { FRAME_FORMATS } from "./frame.ts";
 
 export const SCHEMA_VERSION = 1;
-export const FRAME_ASPECT = 16 / 9;
-export const SENSOR_WIDTH_MM = 36;
 export const CLIP_SECONDS = [4, 6, 8] as const;
 export const LENSES_MM = [16, 24, 35, 50, 85] as const;
 
@@ -135,6 +134,8 @@ export const Project = z
   .strictObject({
     schemaVersion: z.literal(SCHEMA_VERSION),
     name: z.string().min(1).max(200),
+    /** The format of the images of all shots. Without it, the format is 16:9. */
+    frame: z.enum(FRAME_FORMATS).optional(),
     shots: z.array(Shot).max(2000),
     objectDefinitions: z.array(ObjectDefinition).max(500),
   })
