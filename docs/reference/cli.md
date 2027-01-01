@@ -53,7 +53,10 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 | `--end <forward,right,up>` | Camera B, in meters from camera A. `none` removes camera B |
 | `--end-heading`, `--end-pitch`, `--end-lens` | The values of camera B. Without them, camera B has those of camera A |
 | `--seconds`, `--name`, `--notes` | Length of the clip and texts. A new shot has 4 seconds |
-| `--remove` | Removes the shot |
+| `--rename <new id>` | Gives the shot a new ID. Exported files keep the old ID |
+| `--copy <new id>` | Makes a complete copy after the shot. The other options and the answer are then for the copy |
+| `--position <number>` | Place of the shot in the list, from 1 |
+| `--remove` | Removes the shot. Use only one of `--remove`, `--rename` and `--copy` |
 
 ### Options of `object`
 

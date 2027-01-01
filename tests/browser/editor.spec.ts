@@ -154,6 +154,95 @@ test("makes a shot without a dialog and refuses a number that exists", async ({ 
     .toEqual(["1A", "1B", "1C"]);
 });
 
+test("renames a shot and keeps it selected", async ({ editor, store }) => {
+  const ids = async () => (await saved(editor, store)).shots.map((s) => s.id);
+  await openShot(editor, "1B");
+  await editor.locator(".current").click();
+  await press(editor, "Change shot 1B");
+  const number = editor.getByLabel("Number");
+  await expect(number).toBeFocused();
+  for (const [value, message] of [
+    ["1A", "Shot 1A exists"],
+    ["1a", "use the same files"],
+    ["1 B", "letters, digits"],
+  ] as const) {
+    await number.fill(value);
+    await number.press("Enter");
+    await expect(editor.getByRole("alert").filter({ visible: true })).toContainText(message);
+  }
+  expect(await ids()).toEqual(["1A", "1B"]);
+  await number.press("Escape");
+  await expect(number).toHaveValue("1B");
+  await number.fill("9");
+  await number.press("Enter");
+  await expect(editor.locator(".shots [aria-current]")).toHaveText("9A→BSecond");
+  await expect.poll(ids).toEqual(["1A", "9"]);
+  // A click on a row also saves the text in the field, and the click is not lost.
+  const description = editor.getByLabel("Description");
+  await description.fill("");
+  await description.press("Enter");
+  await expect(description).toHaveValue("9");
+  await description.fill("Night");
+  await editor.locator(".shots button", { hasText: "First" }).click();
+  await expect(editor.locator(".current")).toContainText("1AFirst");
+  await expect.poll(async () => (await saved(editor, store)).shots[1]?.name).toBe("Night");
+  await expect
+    .poll(async () => {
+      await editor.keyboard.press("ControlOrMeta+KeyZ");
+      return editor.locator(".current").textContent();
+    })
+    .toContain("1BSecond");
+  await expect.poll(ids).toEqual(["1A", "1B"]);
+});
+
+test("copies, sorts and removes shots with the keyboard, also the last one", async ({ editor, store }) => {
+  const ids = async () => (await saved(editor, store)).shots.map((s) => s.id);
+  const key = async (name: string) => {
+    await editor.getByRole("button", { name, exact: true }).focus();
+    await editor.keyboard.press("Enter");
+  };
+  await editor.locator(".current").click();
+  await key("Change shot 1A");
+  await key("Copy");
+  await expect(editor.getByLabel("Number")).toHaveValue("1C");
+  await expect.poll(ids).toEqual(["1A", "1C", "1B"]);
+  await key("Move up");
+  await expect.poll(ids).toEqual(["1C", "1A", "1B"]);
+  await expect(editor.getByRole("button", { name: "Move up" })).toBeFocused();
+  await expect(editor.getByRole("button", { name: "Move up" })).toBeDisabled();
+  await key("Sort by number");
+  await expect.poll(ids).toEqual(["1A", "1B", "1C"]);
+  // The filter hides 1B, so the shot moves past 1A.
+  await editor.getByLabel("Find a shot").fill("First");
+  await key("Move up");
+  await expect.poll(ids).toEqual(["1C", "1A", "1B"]);
+  await editor.getByLabel("Find a shot").fill("");
+
+  await key("Remove");
+  const message = editor.locator(".message");
+  await expect(message).toContainText("Shot 1C is removed.");
+  await expect(editor.locator(".shots [aria-current]")).toContainText("1A");
+  await expect(message.getByRole("button", { name: "Undo" })).toBeFocused();
+  await editor.keyboard.press("Enter");
+  await expect(editor.locator(".shots [aria-current]")).toContainText("1C");
+  await expect(editor.getByRole("button", { name: "Change shot 1C" })).toBeFocused();
+  await expect(message.getByRole("button")).toBeHidden();
+  for (const id of ["1C", "1A", "1B"]) {
+    await key(`Change shot ${id}`);
+    await key("Remove");
+    await expect(message).toContainText(`Shot ${id} is removed.`);
+  }
+  await expect(editor.locator(".shots")).toContainText("This project has no shots.");
+  await expect.poll(ids).toEqual([]);
+  await editor.keyboard.press("Escape");
+  await expect(editor.locator(".current")).toContainText("No shot");
+  await expect(editor.getByRole("button", { name: "Export shot" })).toBeDisabled();
+  await editor.locator(".current").click();
+  await editor.getByLabel("Number").fill("5");
+  await press(editor, "Make the shot");
+  await expect.poll(ids).toEqual(["5"]);
+});
+
 test("shows a conflict when the file changed", async ({ editor, store }) => {
   // Without this, the editor shows the other project before the click.
   await editor.route("**/api/project", (route) =>

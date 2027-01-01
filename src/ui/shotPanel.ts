@@ -1,4 +1,5 @@
-import { Id, type Shot } from "../core/model.ts";
+import type { Shot } from "../core/model.ts";
+import { isSorted, shotIdProblem } from "../core/shotList.ts";
 import type { AppState } from "../state.ts";
 import { button, h } from "./dom.ts";
 import type { Page } from "./sidebar.ts";
@@ -42,7 +43,184 @@ export function shotSwitcher(state: AppState, openList: () => void): Page {
 const describe = ({ cameraEnd, objects }: Shot): string =>
   [cameraEnd ? "A→B" : "", objects.length ? `${objects.length} obj` : ""].filter(Boolean).join(" · ");
 
-/** All shots, a filter, and a form for a new shot. */
+/** One row of the list: the shot, and a button for its changes. */
+function shotRow(onSelect: (shot: Shot) => void, onEdit: (shot: Shot) => void) {
+  let shot: Shot;
+  const id = h("b");
+  const facts = h("small");
+  const name = h("span");
+  const item = h("button", { type: "button", onclick: () => onSelect(shot) }, id, facts, name);
+  const change = button("⋯", "Rename, move, copy or remove", () => onEdit(shot));
+  change.className = "icon";
+  return {
+    element: h("li", {}, item, change),
+    show(next: Shot, current: boolean, editing: boolean) {
+      shot = next;
+      id.textContent = shot.id;
+      facts.textContent = describe(shot);
+      name.textContent = shot.name;
+      item.title = [shot.name, shot.notes].filter(Boolean).join("\n");
+      item.ariaCurrent = current ? "true" : null;
+      change.ariaLabel = `Change shot ${shot.id}`;
+      change.ariaExpanded = `${current && editing}`;
+    },
+  };
+}
+
+/** Tells what happened to the list, with a button that takes it back. A later change of the project hides it. */
+function shotMessage(state: AppState, onUndo: () => void) {
+  let project: AppState["project"] | undefined;
+  const text = h("span");
+  text.setAttribute("role", "status");
+  const undo = button("Undo", "Take back this change", () => {
+    state.undo();
+    onUndo();
+  });
+  const update = (): void => {
+    const valid = project === state.project;
+    if (!valid) text.textContent = "";
+    undo.hidden = !valid;
+  };
+  update();
+  return {
+    element: h("div", { className: "message" }, text, undo),
+    update,
+    show(value: string) {
+      project = state.project;
+      text.textContent = value;
+      update();
+    },
+    hide() {
+      project = undefined;
+      update();
+    },
+    focus: () => undo.focus(),
+  };
+}
+
+/** The fields and the buttons that change the selected shot. */
+function shotEditor(
+  state: AppState,
+  on: {
+    /** The shots in the list. With a filter, a shot moves past the shots that you see. */
+    visible(): Shot[];
+    copied(from: string): void;
+    removed(id: string): void;
+    close(): void;
+  },
+) {
+  const title = h("h3");
+  title.setAttribute("role", "status");
+  const problem = h("p", { className: "bad" });
+  problem.setAttribute("role", "alert");
+  const field = (maxLength: number, value: (shot: Shot) => string, change: (text: string) => void) => {
+    const input = h("input", { type: "text", maxLength, autocomplete: "off" });
+    input.addEventListener("change", () => {
+      const { shot } = state;
+      if (!shot) return;
+      // A shot without a description shows its number.
+      const text = input.value.trim() || (input === name ? shot.id : "");
+      input.value = text;
+      input.ariaInvalid = null;
+      if (input === number) problem.textContent = "";
+      if (text !== value(shot)) change(text);
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !state.shot || input.value === value(state.shot)) return;
+      // The first Escape takes back the text. The next one closes the list.
+      event.stopPropagation();
+      input.value = value(state.shot);
+      input.ariaInvalid = null;
+      if (input === number) problem.textContent = "";
+    });
+    return input;
+  };
+  const number: HTMLInputElement = field(
+    64,
+    (shot) => shot.id,
+    (text) => {
+      try {
+        if (state.shot) state.renameShot(state.shot.id, text);
+      } catch (error) {
+        problem.textContent = (error as Error).message;
+        number.ariaInvalid = "true";
+      }
+    },
+  );
+  const name: HTMLInputElement = field(
+    200,
+    (shot) => shot.name,
+    (text) =>
+      state.editShot((shot) => {
+        shot.name = text;
+      }),
+  );
+  /** The shot that changes places with the selected shot. */
+  const neighbor = (by: number): Shot | undefined => {
+    const inList = on.visible().some((shot) => shot.id === state.shotId);
+    const shots = inList ? on.visible() : state.project.shots;
+    return shots[shots.findIndex((shot) => shot.id === state.shotId) + by];
+  };
+  const mover = (text: string, by: number): HTMLButtonElement =>
+    button(text, `${text} in the list`, () => {
+      const other = neighbor(by);
+      if (other && state.shotId) state.moveShot(state.shotId, state.project.shots.indexOf(other));
+    });
+  const up = mover("Move up", -1);
+  const down = mover("Move down", 1);
+  const copy = button("Copy", "Make a copy after this shot", () => {
+    const from = state.shotId;
+    if (!from) return;
+    state.copyShot(from);
+    on.copied(from);
+  });
+  const remove = button("Remove", "Remove this shot", () => {
+    const id = state.shotId;
+    if (!id) return;
+    state.removeShot(id);
+    on.removed(id);
+  });
+  let shown: string | undefined;
+  const update = (): void => {
+    const { shot } = state;
+    if (!shot) return;
+    const { shots } = state.project;
+    title.textContent = `Shot ${shot.id} · ${shots.indexOf(shot) + 1} of ${shots.length}`;
+    if (shown !== shot.id) problem.textContent = "";
+    for (const [input, value] of [
+      [number, shot.id],
+      [name, shot.name],
+    ] as const) {
+      if (shown !== shot.id) input.ariaInvalid = null;
+      else if (document.activeElement === input || input.ariaInvalid) continue;
+      input.value = value;
+    }
+    shown = shot.id;
+    // A disabled button loses the focus. This one keeps it at the end of the list.
+    up.ariaDisabled = `${!neighbor(-1)}`;
+    down.ariaDisabled = `${!neighbor(1)}`;
+  };
+  return {
+    element: h(
+      "div",
+      { className: "new" },
+      h("div", { className: "title" }, title, button("Done", "Close these fields", on.close)),
+      h("label", {}, "Number", number),
+      h("label", {}, "Description", name),
+      problem,
+      h("div", { className: "row" }, up, down, copy, remove),
+    ),
+    update,
+    open() {
+      shown = undefined;
+      update();
+      number.focus();
+      number.select();
+    },
+  };
+}
+
+/** All shots, a filter, and below them a form for a new shot or for the changes of one shot. */
 export function shotPage(state: AppState, close: () => void): Page {
   const list = h("ol", { className: "list shots" });
   const filter = h("input", {
@@ -73,10 +251,8 @@ export function shotPage(state: AppState, close: () => void): Page {
       onsubmit: (event: SubmitEvent) => {
         event.preventDefault();
         const newId = id.value.trim();
-        if (!Id.safeParse(newId).success)
-          problem.textContent = "For the number, use only letters, digits, _ and -.";
-        else if (state.project.shots.some((s) => s.id === newId))
-          problem.textContent = `Shot ${newId} exists. Use a different number.`;
+        const reason = shotIdProblem(newId, state.project.shots);
+        if (reason) problem.textContent = reason;
         else {
           const shot: Shot = {
             id: newId,
@@ -102,56 +278,104 @@ export function shotPage(state: AppState, close: () => void): Page {
     problem,
     h("button", { type: "submit", className: "primary", textContent: "Make the shot" }),
   );
+  let editing = false;
+  const bottom = h("div", {}, form);
+  const edit = (on: boolean): void => {
+    editing = on;
+    bottom.replaceChildren(on ? editor.element : form);
+    draw();
+  };
+  const currentRow = (): HTMLElement | null =>
+    list.querySelector<HTMLElement>('[aria-current="true"] + .icon');
+  const message = shotMessage(state, () => {
+    draw();
+    currentRow()?.focus();
+  });
+  const editor = shotEditor(state, {
+    visible: () => found,
+    copied: (from) => {
+      message.show(`Shot ${state.shotId} is a copy of ${from}.`);
+      editor.open();
+    },
+    removed: (id) => {
+      edit(false);
+      message.show(`Shot ${id} is removed.`);
+      message.focus();
+    },
+    close: () => {
+      edit(false);
+      currentRow()?.focus();
+    },
+  });
+  const sort = button("Sort by number", "Put all shots in the order of their numbers", () => {
+    if (isSorted(state.project)) return;
+    state.sortShots();
+    message.show("The shots are in the order of their numbers.");
+  });
+  const heading = pageTitle("Shots", close);
+  heading.append(sort);
+
+  let found: Shot[] = [];
+  const empty = h("li", { className: "empty" });
+  list.append(empty);
+  // The rows stay in the page. A new row between the press and the release of the mouse loses the click.
+  const rows: ReturnType<typeof shotRow>[] = [];
+  const addRow = (): ReturnType<typeof shotRow> => {
+    const row = shotRow(
+      (shot) => {
+        state.selectShot(shot.id);
+        close();
+      },
+      (shot) => {
+        if (editing && shot.id === state.shotId) return edit(false);
+        if (shot.id !== state.shotId) state.selectShot(shot.id);
+        edit(true);
+        editor.open();
+      },
+    );
+    empty.before(row.element);
+    return row;
+  };
   const draw = (): void => {
     const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const found = state.project.shots.filter((shot) => {
+    found = state.project.shots.filter((shot) => {
       const text = `${shot.id} ${shot.name} ${shot.notes}`.toLowerCase();
       return words.every((word) => text.includes(word));
     });
-    list.replaceChildren(
-      ...found.map((shot) => {
-        const item = h(
-          "button",
-          {
-            type: "button",
-            title: [shot.name, shot.notes].filter(Boolean).join("\n"),
-            onclick: () => {
-              state.selectShot(shot.id);
-              close();
-            },
-          },
-          h("b", { textContent: shot.id }),
-          h("small", { textContent: describe(shot) }),
-          h("span", { textContent: shot.name }),
-        );
-        if (shot.id === state.shotId) item.ariaCurrent = "true";
-        return h("li", {}, item);
-      }),
-    );
-    if (!found.length)
-      list.replaceChildren(
-        h("li", {
-          className: "empty",
-          textContent: words.length ? "No shot has this text." : "This project has no shots.",
-        }),
-      );
+    for (const [i, shot] of found.entries()) {
+      const row = rows[i] ?? addRow();
+      rows[i] = row;
+      row.show(shot, shot.id === state.shotId, editing);
+    }
+    for (const row of rows.splice(found.length)) row.element.remove();
+    empty.hidden = found.length > 0;
+    empty.textContent = words.length ? "No shot has this text." : "This project has no shots.";
+    sort.ariaDisabled = `${isSorted(state.project)}`;
+    message.update();
+    if (!editing) return;
+    editor.update();
+    currentRow()?.scrollIntoView({ block: "nearest" });
   };
   let drawn = -1;
   return {
     element: h(
       "div",
       { className: "page drill", hidden: true },
-      pageTitle("Shots", close),
+      heading,
       filter,
       list,
-      form,
+      message.element,
+      bottom,
     ),
     update() {
       if (drawn === state.version) return;
       drawn = state.version;
-      draw();
+      if (editing && !state.shot) edit(false);
+      else draw();
     },
     open() {
+      message.hide();
+      edit(false);
       if (!state.project.shots.length) return id.focus();
       filter.focus();
       list.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" });

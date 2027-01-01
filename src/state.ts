@@ -1,9 +1,15 @@
 import { clamp } from "./core/angles.ts";
 import { cameraAt, sameView } from "./core/camera.ts";
 import type { CameraKey, PlacedObject, Project, Shot } from "./core/model.ts";
+import { copyShot, moveShot, removeShot, renamedShot, renameShot, sortShots } from "./core/shotList.ts";
 
 export type Slot = "start" | "end";
 export type Detail = "draft" | "medium" | "fine";
+/** An earlier or a later project, with the shot that was selected. */
+interface Step {
+  project: Project;
+  shotId: string | undefined;
+}
 
 const FALLBACK_VIEW: CameraKey = {
   lat: 40.7052,
@@ -38,8 +44,8 @@ export class AppState {
   /** It goes up with each change of the project, the shot or the selection. */
   version = 0;
 
-  private past: Project[] = [];
-  private future: Project[] = [];
+  private past: Step[] = [];
+  private future: Step[] = [];
   private lastEdit = Number.NEGATIVE_INFINITY;
   private listeners: (() => void)[] = [];
   private projectListeners: ((project: Project) => void)[] = [];
@@ -87,10 +93,14 @@ export class AppState {
     change(next);
     const now = performance.now();
     if (now - this.lastEdit > ONE_STEP_MS || !this.past.length)
-      this.past = [...this.past, this.project].slice(-UNDO_STEPS);
+      this.past = [...this.past, this.step].slice(-UNDO_STEPS);
     this.lastEdit = now;
     this.future = [];
     this.replace(next);
+  }
+
+  private get step(): Step {
+    return { project: this.project, shotId: this.shotId };
   }
 
   get canUndo(): boolean {
@@ -104,14 +114,14 @@ export class AppState {
   undo(): void {
     const previous = this.past.pop();
     if (!previous) return;
-    this.future.push(this.project);
+    this.future.push(this.step);
     this.travel(previous);
   }
 
   redo(): void {
     const next = this.future.pop();
     if (!next) return;
-    this.past.push(this.project);
+    this.past.push(this.step);
     this.travel(next);
   }
 
@@ -119,9 +129,11 @@ export class AppState {
   load(project: Project): void {
     const previous = this.shot;
     const objectIds = new Set(previous?.objects.map((o) => o.id));
-    this.past = [...this.past, this.project].slice(-UNDO_STEPS);
+    this.past = [...this.past, this.step].slice(-UNDO_STEPS);
     this.future = [];
-    this.travel(project, false);
+    // If the shot is not there, the next one is the best choice.
+    const at = this.project.shots.findIndex((s) => s.id === this.shotId);
+    this.travel({ project, shotId: (project.shots[at] ?? project.shots.at(-1))?.id }, false);
     const { shot } = this;
     if (!shot || shot.id !== previous?.id) return;
     if (!sameView(shot.cameraStart, previous.cameraStart)) this.selectShot(shot.id);
@@ -129,16 +141,20 @@ export class AppState {
     if (added) this.select({ objectId: added.id });
   }
 
-  private travel(project: Project, save = true): void {
+  private travel({ project, shotId }: Step, save = true): void {
     this.stop();
     this.lastEdit = Number.NEGATIVE_INFINITY;
+    const { shot } = this;
     const before = new Map(this.project.shots.map((s) => [s.id, JSON.stringify(s)]));
     const changed = project.shots.find((s) => before.get(s.id) !== JSON.stringify(s));
+    const newId = shot && renamedShot(this.project.shots, project.shots, shot.id);
     this.replace(project, save);
+    // A new number is the same shot, so the camera does not move.
+    if (newId && changed?.id === newId && sameView(changed.cameraStart, shot.cameraStart))
+      this.shotId = newId;
     // Show the shot that changes. The current shot or object can be absent in this project.
-    const next = changed?.id ?? this.shot?.id ?? project.shots[0]?.id;
-    if (next && next !== this.shotId) this.selectShot(next);
-    else if (!next) this.shotId = undefined;
+    const next = changed?.id ?? this.shot?.id ?? shotId;
+    if (next !== this.shotId) this.selectShot(next);
     if (!this.object) this.objectId = this.shot?.objects[0]?.id;
   }
 
@@ -147,6 +163,44 @@ export class AppState {
     this.version += 1;
     if (save) for (const listener of this.projectListeners) listener(project);
     this.notify();
+  }
+
+  /** Changes the list of shots. It is always one undo step, also when it follows a different change quickly. */
+  private editList(change: (project: Project) => void): void {
+    this.lastEdit = Number.NEGATIVE_INFINITY;
+    this.edit(change);
+    this.lastEdit = Number.NEGATIVE_INFINITY;
+  }
+
+  /** Gives a shot a new number. It throws an error if the number is not correct. */
+  renameShot(id: string, newId: string): void {
+    this.editList((project) => renameShot(project, id, newId));
+    if (this.shotId === id) this.shotId = newId;
+  }
+
+  copyShot(id: string): void {
+    let copy = id;
+    this.editList((project) => {
+      copy = copyShot(project, id).id;
+    });
+    this.selectShot(copy);
+  }
+
+  moveShot(id: string, position: number): void {
+    this.editList((project) => moveShot(project, id, position));
+  }
+
+  sortShots(): void {
+    this.editList(sortShots);
+  }
+
+  /** Removes a shot and selects the one that takes its place. Undo brings the shot back. */
+  removeShot(id: string): void {
+    let next: string | undefined;
+    this.editList((project) => {
+      next = removeShot(project, id);
+    });
+    if (this.shotId === id) this.selectShot(next);
   }
 
   editShot(change: (shot: Shot) => void): void {
@@ -169,7 +223,7 @@ export class AppState {
     this.notify();
   }
 
-  selectShot(id: string): void {
+  selectShot(id: string | undefined): void {
     this.stop();
     this.shotId = id;
     this.objectId = this.shot?.objects[0]?.id;

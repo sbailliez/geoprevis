@@ -62,6 +62,23 @@ it("adds an object with a speed, changes it and removes it", async () => {
   expect((await shot())?.objects.map((o) => o.id)).toEqual(["bus-1"]);
 });
 
+it("renames, copies, moves and removes a shot", async () => {
+  const ids = async () => (await store.read()).project.shots.map((s) => s.id);
+  await geoprevis("object", dir, "1A", "bus", "--at", "30,0,-58");
+  const copy = JSON.parse(await geoprevis("shot", dir, "1A", "--copy", "3", "--lens", "85", "--json"));
+  expect(copy).toMatchObject({ shot: "3", objects: [{ id: "bus-1" }] });
+  expect((await store.read()).project.shots.map((s) => s.cameraStart.lensMm)).toEqual([35, 85]);
+  expect(await geoprevis("shot", dir, "1A", "--rename", "2", "--position", "2")).toMatch(/^2 /);
+  expect(await ids()).toEqual(["3", "2"]);
+  expect(await failure("shot", dir, "2", "--rename", "3")).toContain("Shot 3 exists");
+  expect(await failure("shot", dir, "2", "--copy", "a b")).toContain("letters, digits");
+  expect(await failure("shot", dir, "9", "--rename", "4")).toContain("Shots: 3, 2");
+  expect(await failure("shot", dir, "2", "--position", "3")).toContain("from 1 to 2");
+  expect(await failure("shot", dir, "2", "--remove", "--copy", "4")).toContain("only one of");
+  await geoprevis("shot", dir, "3", "--remove");
+  expect(await ids()).toEqual(["2"]);
+});
+
 it("warns about an object outside the frame and about a roof", async () => {
   const outside = await geoprevis("object", dir, "1A", "sedan", "--at", "-30,0,0");
   expect(outside).toContain("WARNING  sedan-1: it is not in the frame");

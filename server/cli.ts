@@ -40,7 +40,10 @@ Commands for a script or an agent. Each one accepts --json.
         [--heading <deg>] [--pitch <deg>] [--lens <mm>]
         [--end <forward,right,up> | none]      Camera B, in meters from camera A
         [--end-heading <deg>] [--end-pitch <deg>] [--end-lens <mm>]
-        [--seconds <s>] [--name <text>] [--notes <text>] [--remove]
+        [--seconds <s>] [--name <text>] [--notes <text>]
+        [--rename <new id>] [--copy <new id>]  Change the id, or copy the shot and change the copy
+        [--position <number>]                  Place in the list. The first place is 1
+        [--remove]                             Remove the shot
   geoprevis object <folder> <shot> <type>      Add an object, or change it if you give its id
         [--at <forward,right,up>]              Position A, in meters from camera A
         [--facing <direction>]                 Front of the object
