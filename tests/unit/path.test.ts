@@ -177,6 +177,26 @@ describe("takeoff and landing", () => {
   });
 });
 
+describe("a steep leg next to a turn", () => {
+  it.each([-3, -10])("does not go past a point at %i m before it turns back", (east) => {
+    const path = object([at(0, east, 30)], { end: { ...at(0, 100, 30), yaw: 90 } });
+    const west = Math.min(...places(path, 2000).map((place) => place.lon));
+    expect(west).toBeGreaterThan(at(0, east).lon - 1e-9);
+  });
+
+  it.each([0, 0.05, 0.2, -0.2, 1, -1])("turns evenly on a climb with a lean of %d m", (lean) => {
+    const start = { ...at(0, -50), yaw: 90 };
+    const end = { ...at(50, lean, 20), yaw: 0 };
+    for (const easing of [undefined, "both"] as const) {
+      const path = object([at(0, 0), at(0, lean, 20)], { start, end, easing });
+      faceAlong(path);
+      const list = places(path, SECONDS * 24);
+      const turns = list.slice(1).map((place, i) => Math.abs(shortestTurn(list[i]?.yaw ?? 0, place.yaw)));
+      expect(Math.max(...turns)).toBeLessThan(30);
+    }
+  });
+});
+
 describe("a new point", () => {
   it("goes on the path at the time, and in the correct sequence", () => {
     const path = object([at(0, 50)]);

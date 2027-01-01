@@ -5,8 +5,8 @@ import type { PlacedObject } from "./model.ts";
 /** Each leg between 2 points has this number of samples. */
 const STEPS = 32;
 const SAME_POINT_M = 0.001;
-/** A steeper path has no compass direction. The object then keeps the direction that it has. */
-const LEVEL_PART = 0.01;
+/** With a smaller level part, approximately 78° or steeper, a path has no compass direction of its own. */
+const LEVEL_PART = 0.2;
 
 export type PathShape = Pick<PlacedObject, "start" | "end" | "via">;
 
@@ -49,9 +49,16 @@ interface Leg {
   arrive: Vec3;
 }
 
+/** Removes the level part of a tangent that is opposite to the level direction of a leg. */
+function withoutOpposite(tangent: Vec3, [x, y]: Vec3): Vec3 {
+  const opposite = Math.min(0, tangent[0] * x + tangent[1] * y) / (x ** 2 + y ** 2 || 1);
+  return sum([1, tangent], [-opposite, [x, y, 0]]);
+}
+
 /**
  * A centripetal Catmull-Rom curve through the knots, as one cubic for each leg.
  * The level speed at a knot is at most 2 times that of the slower leg, so a vertical leg stays vertical.
+ * It is never opposite to the level direction of a leg, so the object does not go past a point and back.
  * The height uses the harmonic mean of the 2 slopes, so it never goes above or below the 2 ends of a leg.
  */
 function legsOf(knots: Vec3[]): Leg[] {
@@ -64,7 +71,8 @@ function legsOf(knots: Vec3[]): Leg[] {
     const [timeBefore = 0, timeAfter = 0] = [times[i - 1], times[i]];
     if (!before || !after) return undefined;
     const whole = timeBefore + timeAfter;
-    const [x, y] = sum([timeAfter / whole, before], [timeBefore / whole, after]);
+    const mean = sum([timeAfter / whole, before], [timeBefore / whole, after]);
+    const [x, y] = withoutOpposite(withoutOpposite(mean, before), after);
     const up = before[2] * after[2] > 0 ? (2 * before[2] * after[2]) / (before[2] + after[2]) : 0;
     // Without this limit, a steep leg goes to the wrong side first. Legs with no height are always below it.
     const limit = 2 * Math.min(Math.hypot(before[0], before[1]), Math.hypot(after[0], after[1]));
@@ -126,29 +134,28 @@ export function makeCurve(points: GeoPoint[]): Curve | null {
   if (!firstLeg) return null;
 
   const samples: PathSample[] = [];
-  let firstWithDirection = -1;
+  let lastWithDirection = -1;
   for (let i = 0; i <= legs.length * STEPS; i++) {
     const leg = legs[Math.min(legs.length - 1, Math.floor(i / STEPS))] ?? firstLeg;
     const x = i === legs.length * STEPS ? 1 : (i % STEPS) / STEPS;
     const point = toGeo(positionIn(leg, x));
     const before = samples.at(-1);
+    const alongM = before ? before.alongM + distanceM(before, point) : 0;
     const velocity = velocityIn(leg, x);
-    const level = Math.hypot(velocity[0], velocity[1]);
     let direction = before?.direction ?? 0;
-    if (level > LEVEL_PART * length(velocity)) {
+    if (Math.hypot(velocity[0], velocity[1]) > LEVEL_PART * length(velocity)) {
       const compass = toDegrees(Math.atan2(velocity[0], velocity[1]));
-      direction = firstWithDirection < 0 ? compass : direction + shortestTurn(direction, compass);
-      if (firstWithDirection < 0) firstWithDirection = i;
+      const last = samples[lastWithDirection];
+      direction = last ? last.direction + shortestTurn(last.direction, compass) : compass;
+      // On a steep part the object turns evenly. A path that starts steeply has the direction in which it goes later.
+      for (const sample of samples.slice(lastWithDirection + 1)) {
+        const part = last ? (sample.alongM - last.alongM) / (alongM - last.alongM) : 1;
+        sample.direction = lerp(last?.direction ?? direction, direction, part);
+      }
+      lastWithDirection = i;
     }
-    samples.push({
-      ...point,
-      alongM: before ? before.alongM + distanceM(before, point) : 0,
-      direction,
-    });
+    samples.push({ ...point, alongM, direction });
   }
-  // A path that starts straight up has the direction in which it goes later.
-  const first = samples[firstWithDirection]?.direction ?? 0;
-  for (const sample of samples.slice(0, Math.max(0, firstWithDirection))) sample.direction = first;
   const lengthM = samples.at(-1)?.alongM ?? 0;
 
   const at = (alongM: number): PathSample => {
@@ -177,7 +184,7 @@ export function makeCurve(points: GeoPoint[]): Curve | null {
     lengthM,
     samples,
     pointsAlongM: knotOfPoint.map((knot) => samples[knot * STEPS]?.alongM ?? 0),
-    hasDirection: firstWithDirection >= 0,
+    hasDirection: lastWithDirection >= 0,
     at,
   };
 }
