@@ -8,7 +8,7 @@ title: "Installation"
 
 - **Node 24 or later.** Node runs the TypeScript files directly, so there is no build step for the server.
 - **A browser with WebGL 2.** The tests use Chrome.
-- **A source for the city.** Use [Google Photorealistic 3D Tiles](features/city-tiles.md) or a local tileset.
+- **A source for the city.** Use [Google Photorealistic 3D Tiles](features/city-tiles.md) or [the open city](features/open-city.md), which needs no account.
 
 ## Install and Build
 
@@ -31,6 +31,8 @@ export GEOPREVIS_GOOGLE_API_KEY=your-key
 gcloud auth login
 export GEOPREVIS_GOOGLE_PROJECT=your-project-id
 ```
+
+For [the open city](features/open-city.md), no access is necessary.
 
 To keep the setting, put it in the [configuration file](customize/configuration.md). The browser never gets the credential.
 

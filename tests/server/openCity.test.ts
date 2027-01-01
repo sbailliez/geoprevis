@@ -1,0 +1,263 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, expect, it } from "vitest";
+import { areaAround, Plane } from "../../server/openCity/area.ts";
+import { buildCity, checkInCity, makeCity } from "../../server/openCity/city.ts";
+import { OVERPASS_URL, readMap } from "../../server/openCity/osm.ts";
+import { dot, seaLevelM, toEarthCentered, type Vec3 } from "../../src/core/geo.ts";
+import { building, CENTER, fakeNet, GROUND_M, line, square } from "../fixtures/openMap.ts";
+
+const area = areaAround(`${CENTER.lat},${CENTER.lon}`, "300");
+const plane = new Plane(area);
+const [centerX, centerY] = plane.toPlane(CENTER);
+const TOWER = building(1, [0, 200], 40, { height: "100" });
+let dir: string;
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "geoprevis-city-"));
+});
+
+/** The heights of all points near a position, in meters above sea level. */
+function heightsNear(
+  elements: unknown[],
+  [east, north]: [number, number],
+  meters: number,
+  elevation: (lat: number, lon: number) => number = () => GROUND_M,
+) {
+  const city = buildCity(readMap(elements, plane), plane, elevation);
+  const heights: number[] = [];
+  for (const [key, { positions }] of city.meshes) {
+    if (key === "around") continue;
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, h] = positions.slice(i, i + 3) as [number, number, number];
+      if (Math.hypot(x - centerX - east, y - centerY - north) < meters) heights.push(h);
+    }
+  }
+  return { city, heights, top: Math.max(...heights), low: Math.min(...heights) };
+}
+
+it("writes a tileset with correct files, positions and credits", async () => {
+  const { net, requests } = fakeNet([TOWER]);
+  const report = await makeCity(dir, area, net, OVERPASS_URL);
+  expect(report.buildings).toMatchObject({ drawn: 1, skipped: 0 });
+  expect(report.credits).toBe("© OpenStreetMap contributors • Terrain: Mapzen, U.S. Geological Survey, NOAA");
+  const tileset = JSON.parse(await readFile(join(dir, "city", "tileset.json"), "utf8"));
+  expect(tileset.asset.version).toBe("1.1");
+  expect(tileset.root.boundingVolume.region).toHaveLength(6);
+  expect(tileset.root.children).toHaveLength(report.tiles);
+
+  let highest = -Infinity;
+  for (const { transform, boundingVolume, content, geometricError } of tileset.root.children) {
+    expect(geometricError).toBe(0);
+    const file = await readFile(join(dir, "city", content.uri));
+    expect(file.toString("latin1", 0, 4)).toBe("glTF");
+    expect(file.readUInt32LE(8)).toBe(file.length);
+    const jsonLength = file.readUInt32LE(12);
+    const glb = JSON.parse(file.toString("utf8", 20, 20 + jsonLength));
+    expect(glb.asset.copyright.split("; ")).toEqual([
+      "© OpenStreetMap contributors",
+      "Terrain: Mapzen, U.S. Geological Survey, NOAA",
+    ]);
+    const start = 28 + jsonLength;
+    expect(file.length).toBe(start + glb.buffers[0].byteLength);
+    const [positions, , indices] = glb.accessors;
+    const view = glb.bufferViews[2];
+    for (let i = 0; i < indices.count; i++)
+      expect(file.readUInt32LE(start + view.byteOffset + i * 4)).toBeLessThan(positions.count);
+    // The box of the tile contains each point. In the file, y is up and -z is north.
+    const { box } = boundingVolume;
+    for (let i = 0; i < positions.count; i++) {
+      const [x, y, z] = [0, 1, 2].map((k) => file.readFloatLE(start + i * 12 + k * 4)) as [
+        number,
+        number,
+        number,
+      ];
+      const point = [x, -z, y];
+      point.forEach((value, k) => {
+        expect(Math.abs(value - box[k])).toBeLessThanOrEqual(box[3 + k * 4] + 0.01);
+      });
+      if (content.uri === "tile-around.glb") continue;
+      // The distance from a plane on the roof of the tower, in meters.
+      const roof = { lat: CENTER.lat, lon: CENTER.lon, heightM: GROUND_M + 100 + seaLevelM(CENTER) };
+      const world = [0, 1, 2].map(
+        (k) => transform[k] * x + transform[4 + k] * -z + transform[8 + k] * y + transform[12 + k],
+      ) as unknown as Vec3;
+      const up = [transform[8], transform[9], transform[10]] as Vec3;
+      highest = Math.max(highest, dot(world, up) - dot(toEarthCentered(roof), up));
+    }
+  }
+  expect(highest).toBeCloseTo(0, 1);
+
+  // The services get no data of the project, and a second city of the same area asks for nothing.
+  for (const { init } of requests) expect(init.headers).toEqual({ "user-agent": "open-city-builder/1.0" });
+  const again = fakeNet([]);
+  expect((await makeCity(dir, area, again.net, OVERPASS_URL)).buildings.drawn).toBe(1);
+  expect(again.requests).toEqual([]);
+  expect((await readdir(dir)).sort()).toEqual([".city-cache", "city"]);
+});
+
+it("draws the parts of a building and not the outline that covers them", () => {
+  const outline = building(1, [0, 0], 40, { height: "100" });
+  const part = (id: number, east: number, tags: Record<string, string>) =>
+    line(id, { "building:part": "yes", ...tags }, [
+      [east - 10, -20],
+      [east + 10, -20],
+      [east + 10, 20],
+      [east - 10, 20],
+      [east - 10, -20],
+    ]);
+  const parts = [part(2, -10, { height: "30" }), part(3, 10, { height: "60" })];
+  const found = heightsNear([outline, ...parts], [0, 0], 30);
+  expect(found.top).toBeCloseTo(GROUND_M + 60, 0);
+  expect(found.city.buildings).toMatchObject({ drawn: 1, parts: 2 });
+  // One small part does not replace the building.
+  const tower = heightsNear(
+    [
+      outline,
+      building(2, [0, 0], 8, { building: "no", "building:part": "yes", min_height: "100", height: "140" }),
+    ],
+    [0, 0],
+    30,
+  );
+  expect(tower.top).toBeCloseTo(GROUND_M + 140, 0);
+  expect(tower.heights.some((h) => Math.abs(h - GROUND_M - 100) < 0.01)).toBe(true);
+});
+
+it("puts a building on a slope without a gap", () => {
+  const north = (lat: number): number => (lat - CENTER.lat) * 111_000;
+  const { heights } = heightsNear(
+    [building(1, [0, 0], 60, { height: "30" })],
+    [0, 0],
+    45,
+    (lat) => 50 + north(lat) / 4,
+  );
+  // The ground goes from 42.5 to 57.5 m below the building.
+  expect(Math.min(...heights)).toBeLessThan(42.5);
+  expect(Math.max(...heights)).toBeGreaterThan(42.5 + 29);
+});
+
+it("counts a bad building and continues", () => {
+  const bow = line(2, { building: "yes", height: "20" }, [
+    [-50, 0],
+    [-30, 20],
+    [-30, 0],
+    [-50, 24],
+    [-50, 0],
+  ]);
+  const { city } = heightsNear([TOWER, bow], [0, 0], 1);
+  expect(city.buildings).toMatchObject({ drawn: 1, skipped: 1 });
+});
+
+it("gives different heights to the ground, a park and a road", () => {
+  const park = line(2, { leisure: "park" }, square([0, 0], 100));
+  const road = line(3, { highway: "primary" }, [
+    [-100, 0],
+    [100, 0],
+  ]);
+  const { heights } = heightsNear([park, road], [0, 0], 40);
+  const levels = [...new Set(heights.map((h) => h.toFixed(2)))].sort();
+  expect(levels).toEqual(["12.00", "12.06", "12.14"]);
+});
+
+it("puts a bridge above the water and its ends on the ground", () => {
+  const river = line(2, { natural: "water", tidal: "yes" }, [
+    [-60, -290],
+    [60, -290],
+    [60, 290],
+    [-60, 290],
+    [-60, -290],
+  ]);
+  const roads = [
+    line(
+      3,
+      { highway: "primary" },
+      [
+        [-290, 0],
+        [-280, 0],
+      ],
+      [1, 2],
+    ),
+    line(
+      4,
+      { highway: "primary", bridge: "yes" },
+      [
+        [-280, 0],
+        [280, 0],
+      ],
+      [2, 3],
+    ),
+    line(
+      5,
+      { highway: "primary" },
+      [
+        [280, 0],
+        [290, 0],
+      ],
+      [3, 4],
+    ),
+  ];
+  const deck = line(6, { man_made: "bridge", height: "20" }, [
+    [-60, -10],
+    [60, -10],
+    [60, 10],
+    [-60, 10],
+    [-60, -10],
+  ]);
+  const elements = [river, ...roads, deck];
+  const middle = heightsNear(elements, [0, 0], 12);
+  expect(middle.low).toBeCloseTo(0, 1);
+  expect(middle.top).toBeGreaterThan(19);
+  expect(middle.top).toBeLessThan(22);
+  expect(middle.city.bridges).toBe(1);
+  expect(heightsNear(elements, [-280, 0], 8).top).toBeLessThan(GROUND_M + 1);
+});
+
+it("waits and tries again when the server is busy", async () => {
+  const busy = new Response("", { status: 429, headers: { "retry-after": "7" } });
+  const stopped = Response.json({ elements: [], remark: "runtime error: Query timed out" });
+  const { net, waits } = fakeNet([TOWER], [busy, new Response("", { status: 504 }), stopped]);
+  const report = await makeCity(dir, area, net, OVERPASS_URL);
+  expect(report.buildings.drawn).toBe(1);
+  expect(waits.slice(0, 3)).toEqual([7000, 20_000, 40_000]);
+});
+
+it("keeps the old city when the next one fails", async () => {
+  await makeCity(dir, area, fakeNet([TOWER]).net, OVERPASS_URL);
+  const before = await readFile(join(dir, "city", "city.json"), "utf8");
+  await rm(join(dir, ".city-cache"), { recursive: true });
+  const refused = fakeNet([], [new Response("", { status: 400 })]);
+  await expect(makeCity(dir, area, refused.net, OVERPASS_URL)).rejects.toThrow("error 400");
+  const down = fakeNet(
+    [],
+    Array.from({ length: 5 }, () => new Response("", { status: 503 })),
+  );
+  await expect(makeCity(dir, area, down.net, OVERPASS_URL)).rejects.toThrow("after 5 attempts");
+  expect(await readFile(join(dir, "city", "city.json"), "utf8")).toBe(before);
+});
+
+it("does not touch a folder that it did not make", async () => {
+  const city = join(dir, "city");
+  const make = () => makeCity(dir, area, fakeNet([TOWER]).net, OVERPASS_URL);
+  await mkdir(city);
+  await writeFile(join(city, "tileset.json"), "{}");
+  await expect(make()).rejects.toThrow("did not make");
+  await writeFile(join(city, "city.json"), "null");
+  await expect(make()).rejects.toThrow("did not make");
+  expect(await readFile(join(city, "tileset.json"), "utf8")).toBe("{}");
+  await rm(city, { recursive: true });
+  await make();
+  await writeFile(join(city, "my notes.txt"), "Important");
+  await expect(make()).rejects.toThrow("did not make");
+  expect(await readFile(join(city, "my notes.txt"), "utf8")).toBe("Important");
+  await rm(city, { recursive: true });
+  await symlink(tmpdir(), city);
+  await expect(make()).rejects.toThrow("did not make");
+});
+
+it("gives no height outside the area of the city", async () => {
+  await makeCity(dir, area, fakeNet([TOWER]).net, OVERPASS_URL);
+  await checkInCity(join(dir, "city"), [CENTER]);
+  await expect(checkInCity(join(dir, "city"), [{ lat: 40.8, lon: -74 }])).rejects.toThrow("not in the area");
+  await checkInCity(dir, [{ lat: 40.8, lon: -74 }]);
+});

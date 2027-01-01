@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "cesium": "1.148.1",
+    "earcut": "3.0.2",
     "egm96-universal": "1.2.1",
     "playwright-core": "1.66.1",
     "vite": "8.4.6",

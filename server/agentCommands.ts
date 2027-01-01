@@ -23,7 +23,12 @@ import {
   parseSpeed,
 } from "../src/core/relative.ts";
 import { reportText, shotReport } from "../src/core/report.ts";
+import { loadConfig } from "./config.ts";
 import { cityPermitted, withHiddenBrowser } from "./hiddenBrowser.ts";
+import { areaAround, areaOfShots, describeArea } from "./openCity/area.ts";
+import { checkInCity, makeCity } from "./openCity/city.ts";
+import type { Net } from "./openCity/download.ts";
+import { OVERPASS_URL } from "./openCity/osm.ts";
 import type { ServerFolders } from "./projectServer.ts";
 import { ProjectStore, RevisionConflict } from "./projectStore.ts";
 
@@ -53,6 +58,7 @@ export const AGENT_OPTIONS = {
   speed: text,
   motion: text,
   label: text,
+  radius: text,
 } as const satisfies ParseArgsConfig["options"];
 
 type Options = {
@@ -174,6 +180,7 @@ async function change(
       // A known height moves the next position by some millimeters, so the city can get a second question.
       while (needed.size) {
         const points = [...needed.values()];
+        await checkInCity(folders.localTilesDir, points);
         const found = await page.surfaceHeights(points);
         points.forEach((point, i) => {
           const surface = found[i];
@@ -210,6 +217,7 @@ export async function readSurface(
       throw new Error(`"${position}" is not forward,right. Example: 30,4`);
     return fromCamera(camera, parseRelativePoint(`${position},0`));
   });
+  await checkInCity(folders.localTilesDir, points);
   const heights = await withHiddenBrowser(store, folders, true, (page) => page.surfaceHeights(points));
   const found = points.map(({ lat, lon }, i) => {
     const height = heights[i] ?? null;
@@ -229,6 +237,30 @@ export async function readSurface(
         : `${position}: ${aboveSeaLevelM} m above sea, ${aboveCameraM} m from the height of camera A`,
     )
     .join("\n");
+}
+
+/** Makes the open city of a project from public map data. */
+export async function buildOpenCity(store: ProjectStore, options: Options, net: Net): Promise<string> {
+  const { project } = await store.read();
+  if (options.radius !== undefined && options.at === undefined) throw new Error("Use --radius with --at");
+  const area = options.at === undefined ? areaOfShots(project) : areaAround(options.at, options.radius);
+  net.log(`Area: ${describeArea(area)}`);
+  const { overpassUrl = OVERPASS_URL } = await loadConfig();
+  const report = await makeCity(store.dir, area, net, overpassUrl);
+  const next = ["open", "render"].map((name) => `npm run geoprevis -- ${name} "${store.dir}" --open-city`);
+  if (options.json) return json({ ...report, next });
+  const { buildings, requests, seconds } = report;
+  return [
+    `Made ${report.folder}: ${report.tiles} tiles, ${report.megabytes} MB`,
+    `  ${buildings.drawn} buildings and ${buildings.parts} building parts, ${report.bridges} bridges`,
+    `  ${buildings.estimated} buildings have no height on the map, so their height is an estimate`,
+    `  Not correct and not used: ${buildings.skipped} buildings, ${report.skippedOthers} other elements`,
+    `  ${requests.map} map requests and ${requests.terrain} terrain requests, ${seconds.download} s. Build: ${seconds.build} s`,
+    `  Each picture must show: ${report.credits}`,
+    ...report.warnings.map((warning) => `WARNING  ${warning}`),
+    "Next:",
+    ...next.map((command) => `  ${command}`),
+  ].join("\n");
 }
 
 function answer(project: Project, shotId: string, options: Options): string {

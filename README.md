@@ -85,7 +85,7 @@ The yellow helicopter is an AW139, 16.65 m long, 107 m from the camera. Its cent
 the left and 50 % from the top, and it fills 14 % of the width.
 ```
 
-[The full example](docs/features/reference-frames.md) has each prompt, the code for each model and a comparison with the guide. Google does not permit its own city tiles as input for a model: that page tells you what to send.
+[The full example](docs/features/reference-frames.md) has each prompt, the code for each model and a comparison with the guide. Google does not permit its own city tiles as input for a model: make [the open city](docs/features/open-city.md) with one command and send its guides.
 
 ## Agent Friendly
 
@@ -169,7 +169,14 @@ gcloud auth login
 export GEOPREVIS_GOOGLE_PROJECT=your-project-id
 ```
 
-Google bills each load of the page as one root request. You can also use [a local tileset](docs/features/city-tiles.md#a-local-tileset) and no Google account.
+Google bills each load of the page as one root request. You can also work without a Google account. [The open city](docs/features/open-city.md) is a simple city from OpenStreetMap, and you can save its pictures and send them to a model:
+
+```sh
+npm run geoprevis -- city ~/Documents/geoprevis/my-film
+npm run geoprevis -- open ~/Documents/geoprevis/my-film --open-city
+```
+
+The city is for the area of the shots, so make the first shot before it. Or add `--at <lat,lon> --radius <m>`.
 
 ### Make the First Shot
 
@@ -186,7 +193,7 @@ npm run geoprevis -- open ~/Documents/geoprevis/my-film
 6. Press **Export shot**. The files are in the folder `exports` of the project.
 
 > [!NOTE]
-> Google does not permit saved images of its city. By default, an export with Google tiles contains only the objects. Read [the rules and the setting](docs/features/export.md#the-city-in-the-images).
+> Google does not permit saved images of its city. By default, an export with Google tiles contains only the objects. For pictures with buildings, use [the open city](docs/features/open-city.md). Read [the rules and the setting](docs/features/export.md#the-city-in-the-images).
 
 ### Test Your Installation
 
@@ -204,6 +211,7 @@ npm run test:browser   # the editor in Chrome, with a small local city
 | Gravity, jumps and speed warnings                                 | &#x2705; |
 | Real silhouettes for people, vehicles, trains, aircraft and ships | &#x2705; |
 | Export of images and data                                         | &#x2705; |
+| A city from open data, for images that you can save and send      | &#x2705; |
 | Undo, automatic save and history                                  | &#x2705; |
 | Commands and a skill for Claude Code, Codex and Antigravity       | &#x2705; |
 | A form for your own types, and import of 3D models                | &#x23F3; |
@@ -228,7 +236,7 @@ npm run test:browser   # the editor in Chrome, with a small local city
 Start at the [documentation index](docs/README.md), or give [llms.txt](docs/llms.txt) to a program.
 
 - **Getting Started:** [What's geoprevis](docs/what-is-geoprevis.md) &middot; [Installation](docs/installation.md)
-- **Features:** [Shots and Cameras](docs/features/shots-and-cameras.md) &middot; [Objects](docs/features/objects.md) &middot; [Movement and Gravity](docs/features/movement-and-gravity.md) &middot; [Export](docs/features/export.md) &middot; [Reference Frames for Nano Banana and Veo](docs/features/reference-frames.md) &middot; [Use with Claude Code, Codex and Antigravity](docs/features/agents.md) &middot; [City Tiles](docs/features/city-tiles.md)
+- **Features:** [Shots and Cameras](docs/features/shots-and-cameras.md) &middot; [Objects](docs/features/objects.md) &middot; [Movement and Gravity](docs/features/movement-and-gravity.md) &middot; [Export](docs/features/export.md) &middot; [Reference Frames for Nano Banana and Veo](docs/features/reference-frames.md) &middot; [Use with Claude Code, Codex and Antigravity](docs/features/agents.md) &middot; [City Tiles](docs/features/city-tiles.md) &middot; [Open City](docs/features/open-city.md)
 - **Customize:** [Configuration](docs/customize/configuration.md) &middot; [Object Types](docs/customize/object-types.md)
 - **Reference:** [Command Line](docs/reference/cli.md) &middot; [Object Catalog](docs/reference/catalog.md) &middot; [Motion and Sources](docs/reference/motion.md) &middot; [Project Format](docs/reference/project-format.md) &middot; [Export Data](docs/reference/export-data.md) &middot; [Server API](docs/reference/server-api.md)
 - **Internals:** [Architecture](docs/ARCHITECTURE.md) &middot; [Known Limits](docs/LIMITS.md) &middot; [Development](docs/development.md)
@@ -238,3 +246,5 @@ Start at the [documentation index](docs/README.md), or give [llms.txt](docs/llms
 geoprevis uses the [Apache License 2.0](LICENSE). Copyright 2026 Stephane Bailliez.
 
 The license is for the code and the documentation of this repository. It does not include the Google tiles: you need your own access, and the [terms of Google](https://developers.google.com/maps/documentation/tile/policies) apply.
+
+It also does not include the data of the open city. That data has [the license of OpenStreetMap](https://www.openstreetmap.org/copyright), and each picture must show [the credits](docs/features/open-city.md#data-and-credits).

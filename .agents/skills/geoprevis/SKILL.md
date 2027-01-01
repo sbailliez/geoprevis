@@ -54,8 +54,8 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 
 ## Limits
 
-- **Only `surface` and a city image know the buildings.** The facts can say that an object is visible when a building hides it. With a local city, open the city images. With the Google city, ask the user to look.
-- Each command with `surface`, and each `render` with the Google city, makes 1 root request that Google bills. Put the values of one object in one command. For a local city, add `--tiles <folder>` to `surface`, `shot`, `object` and `render`.
+- **Only `surface` and a city image know the buildings.** The facts can say that an object is visible when a building hides it. With the open city or a different local city, open the city images. With the Google city, ask the user to look.
+- Each command with `surface`, and each `render` with the Google city, makes 1 root request that Google bills. Put the values of one object in one command. For the open city, add `--open-city`, and for a different local city, add `--tiles <folder>` to `surface`, `shot`, `object` and `render`.
 - The commands `surface` and `render`, and each height with `surface`, start Chrome and a server on `127.0.0.1`. A sandbox can stop them. Ask for permission for this command. Do not calculate the height in a different way.
 - Do not open the editor in a browser to move objects. The commands are exact.
 
@@ -65,6 +65,18 @@ Google does not permit its city tiles as input for a model. You are a model. The
 
 - `"city": "google"`: do not open these images, and do not send them to Nano Banana, Veo or Omni. Give the user their paths.
 - `"city": "local"` or `"city": false`: you can open them.
+
+To see the buildings, or to send them to a model, make the open city. It has simple buildings from OpenStreetMap at their true positions:
+
+```sh
+geoprevis city <folder> --json
+geoprevis render <folder> --shot 1A --open-city --json
+```
+
+- Make the shots first: the area comes from them. For a different area, add `--at <lat,lon> --radius <m>`. If a position is not in the area, make the city again.
+- The command sends the area to public map servers. The answers stay in the project, so a second run sends nothing. Do not run it for many areas.
+- Keep the credits in the picture, and tell the user about them: `© OpenStreetMap contributors` and the terrain line.
+- A height can be an estimate. Read `docs/features/open-city.md` before you tell the user that a height is exact.
 
 Do not change `exportCityImage` in the configuration. That decision belongs to the user.
 

@@ -1,11 +1,14 @@
 #!/usr/bin/env node
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { importLegacy, readDefaultShots } from "../src/core/importLegacy.ts";
 import { emptyProject } from "../src/core/model.ts";
 import {
   AGENT_OPTIONS,
+  buildOpenCity,
   checkShots,
   editObject,
   editShot,
@@ -14,6 +17,7 @@ import {
   readSurface,
   renderShots,
 } from "./agentCommands.ts";
+import { CITY_DIR } from "./openCity/city.ts";
 import { createProjectServer, type ServerFolders } from "./projectServer.ts";
 import { PROJECT_FILE, ProjectStore } from "./projectStore.ts";
 
@@ -25,6 +29,7 @@ const HELP = `geoprevis: frame storyboard shots in a real 3D city
 
   open, render, surface, shot and object accept these options:
         --tiles <folder>                       Use a local tileset.json, not Google tiles
+        --open-city                            Use the city of the command city, not Google tiles
         --export <folder>                      Save the exports here, not in <folder>/exports
 
 Commands for a script or an agent. Each one accepts --json.
@@ -34,6 +39,8 @@ Commands for a script or an agent. Each one accepts --json.
   geoprevis check <folder> [--shot <id>]...    Facts and warnings of each shot, without the city
   geoprevis render <folder> [--shot <id>]...   Export the images and the data, without a window
         [--no-city]                            Draw only the objects. This does not load the city
+  geoprevis city <folder>                      Make a city from open data, for the area of the shots
+        [--at <lat,lon> --radius <m>]          Make the city of this area
   geoprevis surface <folder> <shot> <forward,right>...   Height of the city at positions from camera A
   geoprevis shot <folder> <shot>               Make or change a shot
         [--camera <lat,lon,height>]            Camera A. Necessary for a new shot
@@ -61,6 +68,7 @@ async function main(): Promise<void> {
     options: {
       port: { type: "string", default: "8790" },
       tiles: { type: "string" },
+      "open-city": { type: "boolean" },
       export: { type: "string" },
       help: { type: "boolean", short: "h" },
       ...AGENT_OPTIONS,
@@ -71,10 +79,13 @@ async function main(): Promise<void> {
     console.log(HELP);
     return;
   }
-  const folders = (folder: string): ServerFolders => ({
-    ...(values.tiles && { localTilesDir: resolve(values.tiles) }),
-    exportDir: resolve(values.export ?? join(folder, "exports")),
-  });
+  const folders = (folder: string): ServerFolders => {
+    const tiles = values["open-city"] ? openCityOf(resolve(folder), values.tiles) : values.tiles;
+    return {
+      ...(tiles && { localTilesDir: resolve(tiles) }),
+      exportDir: resolve(values.export ?? join(folder, "exports")),
+    };
+  };
   const extra = (used: number): void => {
     if (positionals.length > used) throw new Error(`I do not know "${positionals[used]}".\n\n${HELP}`);
   };
@@ -104,6 +115,11 @@ async function main(): Promise<void> {
     const { text, problems } = await renderShots(new ProjectStore(resolve(first)), folders(first), values);
     console.log(text);
     if (problems) process.exitCode = 1;
+  } else if (command === "city" && first) {
+    extra(2);
+    // The answer goes to the output, so that a program can read the JSON.
+    const net = { fetch, wait: (ms: number) => wait(ms), log: (text: string) => console.error(text) };
+    console.log(await buildOpenCity(new ProjectStore(resolve(first)), values, net));
   } else if (command === "surface" && first && second && third) {
     const store = new ProjectStore(resolve(first));
     console.log(await readSurface(store, folders(first), second, [third, ...rest], values));
@@ -115,6 +131,13 @@ async function main(): Promise<void> {
   } else {
     throw new Error(`I do not know this command.\n\n${HELP}`);
   }
+}
+
+function openCityOf(folder: string, tiles: string | undefined): string {
+  if (tiles) throw new Error("Use --open-city or --tiles, not the two together");
+  const dir = join(folder, CITY_DIR);
+  if (existsSync(join(dir, "tileset.json"))) return dir;
+  throw new Error(`This project has no open city. Make it with: npm run geoprevis -- city "${folder}"`);
 }
 
 async function create(dir: string, project: Parameters<ProjectStore["create"]>[0]): Promise<void> {

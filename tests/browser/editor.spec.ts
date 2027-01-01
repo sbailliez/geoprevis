@@ -6,11 +6,15 @@ import { test as base, expect, type Page } from "@playwright/test";
 import { editObject, editShot, readSurface, renderShots } from "../../server/agentCommands.ts";
 import { createApp } from "../../server/app.ts";
 import { GoogleTiles } from "../../server/googleTiles.ts";
+import { areaAround } from "../../server/openCity/area.ts";
+import { makeCity } from "../../server/openCity/city.ts";
+import { OVERPASS_URL } from "../../server/openCity/osm.ts";
 import { ProjectStore } from "../../server/projectStore.ts";
 import { addObject } from "../../src/core/addObject.ts";
 import { allDefinitions } from "../../src/core/catalog.ts";
 import { emptyProject, type Project } from "../../src/core/model.ts";
 import { CITY, writeCity } from "../fixtures/city.ts";
+import { building, fakeNet, GROUND_M } from "../fixtures/openMap.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const camera = { lat: CITY.lat, lon: CITY.lon, heightM: 40, heading: 0, pitch: -20, lensMm: 24 };
@@ -215,6 +219,23 @@ test("finds the surface and exports without a window", async ({ store }) => {
     "1B_shot.json",
     "1B_start_guide.jpg",
   ]);
+});
+
+test("draws an open city at true heights and with its credits", async ({ store }) => {
+  test.setTimeout(process.env.CI || process.env.SOFTWARE_GL ? 300_000 : 60_000);
+  const { net } = fakeNet([building(1, [0, 200], 40, { height: "100" })]);
+  const area = areaAround(`${CITY.lat},${CITY.lon}`, "400");
+  const city = await makeCity(store.dir, area, net, OVERPASS_URL);
+  const folders = { localTilesDir: city.folder, exportDir: join(store.dir, "exports") };
+  const heights = JSON.parse(await readSurface(store, folders, "1B", ["60,0", "200,0"], { json: true }));
+  expect(heights[0].aboveSeaLevelM).toBeCloseTo(GROUND_M, 1);
+  expect(heights[1].aboveSeaLevelM).toBeCloseTo(GROUND_M + 100, 1);
+  await expect(readSurface(store, folders, "1B", ["900,0"], {})).rejects.toThrow("not in the area");
+  const { problems } = await renderShots(store, folders, { shot: ["1A"] });
+  expect(problems).toBe(0);
+  const data = await readFile(join(folders.exportDir, "1A_shot.json"), "utf8");
+  expect(data).toContain("© OpenStreetMap contributors");
+  expect(data).toContain("Terrain: Mapzen, U.S. Geological Survey, NOAA");
 });
 
 test("exports complete images and the data, then shows the view again", async ({ editor, store }) => {

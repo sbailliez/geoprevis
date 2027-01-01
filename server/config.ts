@@ -10,6 +10,8 @@ const Config = z.strictObject({
   googleCloudProject: z.string().min(1).optional(),
   /** Puts the Google city in the exported images. The README tells you about the rules of Google. */
   exportCityImage: z.boolean().optional(),
+  /** Overpass server for the map data of the open city. */
+  overpassUrl: z.url({ protocol: /^https?$/ }).optional(),
 });
 export type Config = z.infer<typeof Config>;
 

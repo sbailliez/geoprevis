@@ -295,7 +295,7 @@ Some details are different. The far shore has more buildings than the guide, and
 | `_pov.jpg`, `_end_pov.jpg` | A frame with the city alone, or an object that you add later |
 | `_shot.json` | The numbers for the prompt |
 
-> **Warning:** do not send an image of the Google city to a model. The [rules of Google](https://developers.google.com/maps/documentation/tile/usage-and-billing) do not permit machine learning with its tiles. By default, an export with Google tiles has a gray background and only your objects. Send that guide together with your own photo of the place, or use [a local tileset](city-tiles.md#a-local-tileset) that you have the right to use.
+> **Warning:** do not send an image of the Google city to a model. The [rules of Google](https://developers.google.com/maps/documentation/tile/usage-and-billing) do not permit machine learning with its tiles. By default, an export with Google tiles has a gray background and only your objects. Make [the open city](open-city.md) and export the shot again with `--open-city`. The buildings are then in the guide at the same positions, and you can send it.
 
 ## Models
 

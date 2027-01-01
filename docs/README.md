@@ -22,6 +22,7 @@ For an index that a program can read, see [llms.txt](llms.txt).
 - [Reference Frames for Nano Banana and Veo](features/reference-frames.md): The benefits, a full example with prompts and code, and which images you can send to a model.
 - [Use with Claude Code, Codex and Antigravity](features/agents.md): Tell an agent what you want to see, set up the skill, and know the permissions and the rules.
 - [City Tiles](features/city-tiles.md): Google tiles, their cache and cost, the detail setting, and local tilesets.
+- [Open City](features/open-city.md): Make a city from open data. You can save its pictures and send them to a model.
 
 ## Customize
 

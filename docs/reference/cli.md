@@ -25,6 +25,7 @@ npm run geoprevis -- <command>
 | ------------------- | ------------------- | ---------------------------------- |
 | `--port <number>`   | `8790`              | Port of the server on `127.0.0.1`  |
 | `--tiles <folder>`  | Google tiles        | Folder with a local `tileset.json` |
+| `--open-city`       | Google tiles        | The city of the command `city`. Do not use it with `--tiles` |
 | `--export <folder>` | `<project>/exports` | Folder for the exported files      |
 
 To open 2 projects at the same time, use 2 ports.
@@ -38,11 +39,12 @@ These commands do not open a window. Each one accepts `--json`. [Use with Claude
 | `types [words]` | The object types that have each word in their name, category or tags, with their size and speeds. `--project <folder>` includes the types of a project |
 | `check <folder>` | The facts and the warnings of each shot. It does not load the city |
 | `render <folder>` | The same files as **Export**. `--no-city` draws only the objects |
+| `city <folder>` | Makes [an open city](../features/open-city.md) in `<folder>/city` for the area of the shots. `--at <lat,lon> --radius <m>` selects a different area |
 | `surface <folder> <shot> <forward,right>...` | The height of the city at one or more positions from camera A. It changes nothing |
 | `shot <folder> <shot>` | Makes a shot, or changes the options that you give |
 | `object <folder> <shot> <type>` | Adds an object. With the ID of an object in place of a type, it changes that object |
 
-`check` and `render` use all shots. `--shot <id>` selects one, and you can write it more than one time. `render`, `surface`, `shot` and `object` also accept `--tiles` and `--export`.
+`check` and `render` use all shots. `--shot <id>` selects one, and you can write it more than one time. `render`, `surface`, `shot` and `object` also accept `--tiles`, `--open-city` and `--export`.
 
 ### Options of `shot`
 

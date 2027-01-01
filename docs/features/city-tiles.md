@@ -4,7 +4,13 @@ title: "City Tiles"
 
 # City Tiles
 
-The city is a 3D tileset. geoprevis can use the Google tiles or a tileset on your disk.
+The city is a 3D tileset. geoprevis can use one of these:
+
+| City | Look | Saved images and models | Necessary |
+| --- | --- | --- | --- |
+| [Google](#google-photorealistic-3d-tiles) | A scan of the real place | Not permitted | A key or a `gcloud` login. Google bills it |
+| [Open city](open-city.md) | Simple blocks at the true size | Permitted, with the credits | One command, without an account |
+| [Your own tileset](#a-local-tileset) | That of your data | The license of your data applies | A tileset on your disk |
 
 ## Google Photorealistic 3D Tiles
 
@@ -31,6 +37,8 @@ The export always uses its own level of detail.
 
 ## A Local Tileset
 
+[The open city](open-city.md) is a local tileset that geoprevis makes for you. To use a tileset from a different source, give its folder:
+
 ```sh
 npm run geoprevis -- open ~/Documents/geoprevis/my-film --tiles ~/tiles/my-city
 ```
@@ -39,4 +47,4 @@ The folder must contain a `tileset.json` file in the [3D Tiles](https://www.ogc.
 
 ## Credits
 
-The picture shows the owners of the data at the bottom. Exported images with the Google city contain the same text. Do not remove it.
+The picture shows the owners of the data at the bottom. Exported images with the city contain the same text. Do not remove it.

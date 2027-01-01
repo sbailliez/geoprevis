@@ -34,7 +34,7 @@ If a city does not load in 2 minutes, geoprevis saves no image of that shot, tel
 
 ## The City in the Images
 
-With a local tileset, the city is always in the images.
+With [the open city](open-city.md) or a different local tileset, the city is always in the images, with the credits of its data. You can send the images with the open city to a model.
 
 With Google tiles, the export contains only the objects on a gray background. The [policies of Google](https://developers.google.com/maps/documentation/tile/policies) and its [usage rules](https://developers.google.com/maps/documentation/tile/usage-and-billing) do not permit saved images of the tiles or their use for machine learning.
 
@@ -44,4 +44,4 @@ The setting `exportCityImage` is only for a person who has the permission of Goo
 { "exportCityImage": true }
 ```
 
-Each image with the city then contains the credits of the data owners. Without this setting, the server refuses the city images, also when a different program sends them.
+Each image with the Google city then contains the credits of the data owners. Without this setting, the server refuses the city images, also when a different program sends them.

@@ -69,7 +69,7 @@ npm run -s geoprevis -- render my-film --shot 1A --json
 
 ## Permissions
 
-An agent can run its commands in a sandbox. `types` and `check` only read files. `shot` and `object` write the project file. `render`, `surface`, and each height with `surface` also start Chrome and a server on `127.0.0.1`. If the sandbox stops them, permit the command when the agent asks.
+An agent can run its commands in a sandbox. `types` and `check` only read files. `shot` and `object` write the project file. `city` downloads map data from the internet. `render`, `surface`, and each height with `surface` also start Chrome and a server on `127.0.0.1`. If the sandbox stops them, permit the command when the agent asks.
 
 If the film is not in the folder of the agent, give access to it:
 
@@ -82,11 +82,12 @@ agy --add-dir ~/Documents/geoprevis
 ## Rules and Cost
 
 - **Google city:** Google does not permit its tiles as input for a model, and an agent is a model. The skill tells the agent not to open an image with the Google city. By default, an export with Google tiles does not contain the city. Read [the rules](export.md#the-city-in-the-images).
+- **Open city:** an agent can look at [the open city](open-city.md), because its data is free to use. Tell the agent to make it, and it can then examine its own shot with the buildings.
 - **Tiles:** each command that uses `surface`, and each `render` with the Google city, makes one root request. Google bills it. `check`, and `render` without the city, make none.
 - **Images and clips:** the skill tells the agent to ask you before it pays for a result from Nano Banana, Veo or Omni.
 
 ## What the Agent Cannot Know
 
-- The facts do not contain the buildings. An object can be in the frame and behind a building. Look at the shot in the editor.
+- The facts do not contain the buildings. An object can be in the frame and behind a building. Look at the shot in the editor, or let the agent look at the open city.
 - `surface` is the highest surface at a position, so it can be a roof or a bridge. `check` warns when a vehicle or a person changes its height as no street does.
 - An agent can have a wrong latitude or longitude for a place. Give it the coordinates, or fly to the place and save the camera.

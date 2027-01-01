@@ -103,3 +103,10 @@ it("lists the types with their size", async () => {
   expect(await geoprevis("types", "bus")).not.toContain("Airbus");
   expect(await geoprevis("types", "copter")).toContain("aw139");
 });
+
+it("tells how to make the open city, and refuses two cities", async () => {
+  expect(await failure("render", dir, "--open-city")).toContain("-- city ");
+  expect(await failure("render", dir, "--open-city", "--tiles", dir)).toContain("not the two together");
+  expect(await failure("city", dir, "--radius", "300")).toContain("--at");
+  expect(await failure("city", dir, "--at", "40.7,-74", "--radius", "9000")).toContain("3000 m");
+});

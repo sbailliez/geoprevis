@@ -10,8 +10,9 @@ This page tells you what geoprevis does not do, or does only in part.
 
 | Limit                                    | Result                                                            | What you can do                                                                     |
 | ---------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| The city is a scan of the past           | New buildings, cars and trees can be different today              | Compare important places with a recent photo                                        |
-| Google city images are off by default    | The export shows only the objects                                 | Use a local tileset, or read [the rules](features/export.md#the-city-in-the-images) |
+| The Google city is a scan of the past    | New buildings, cars and trees can be different today              | Compare important places with a recent photo                                        |
+| Google city images are off by default    | The export shows only the objects                                 | Use [the open city](features/open-city.md), or read [the rules](features/export.md#the-city-in-the-images) |
+| The open city is simple | It has blocks without windows, trees or bridge cables, and some heights are estimates | Read [its limits](features/open-city.md#limits), and give the model a photo of the place |
 | The light does not change                | There is no night, rain or sun position                           | Write the light in the notes of the shot                                            |
 | The highest surface counts as the ground | Below a bridge, a roof or a tree, **Put on surface** uses the top | Set the height by hand                                                              |
 

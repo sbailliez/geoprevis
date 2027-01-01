@@ -48,6 +48,12 @@ geoprevis has a small local server and one page. Both use the same core for the 
 
 Cesium waits for some tiles that contain nothing, and then a large area stays coarse. `vite.config.ts` repairs this in the Cesium code during the build. If an update of Cesium changes that code, the build stops with a message.
 
+### Open City
+
+`server/openCity` makes a local tileset from open data. `osm.ts` and `terrain.ts` download and check the data, and `download.ts` keeps it in a cache. `area.ts` changes the map into a flat plane in meters. `ground.ts`, `buildings.ts` and `roads.ts` make the surfaces on that plane, and `mesh.ts` changes each point into its true position on the earth. `city.ts` writes one GLB file for each square of 300 m, and then renames the finished folder.
+
+Each GLB file contains the credits in `asset.copyright`. Cesium shows them, and the export puts them in the picture. The package `earcut` divides the polygons with holes into triangles.
+
 ## Objects
 
 A type is data: a size, speeds and a list of parts. `solids.ts` makes closed solids from cross-sections, and `shapes*.ts` uses them for people, road vehicles, trains, aircraft and ships. `src/scene/objects.ts` draws opaque and transparent parts separately, and it draws a line only on sharp edges.
