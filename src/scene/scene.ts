@@ -5,20 +5,25 @@ import {
   Cesium3DTileset,
   Math as CesiumMath,
   Color,
+  Entity,
   Ion,
   type PerspectiveFrustum,
   PolylineDashMaterialProperty,
   PrimitiveCollection,
+  Ray,
   RequestScheduler,
+  SceneTransforms,
   SkyAtmosphere,
   Viewer,
 } from "cesium";
 import { toRadians } from "../core/angles.ts";
 import { cameraAt, horizontalFov } from "../core/camera.ts";
 import { allDefinitions, definitionFor } from "../core/catalog.ts";
-import type { GeoPoint } from "../core/geo.ts";
+import { isNear } from "../core/drag.ts";
+import type { GeoPoint, Vec3 } from "../core/geo.ts";
 import { type CameraKey, FRAME_ASPECT, type Shot } from "../core/model.ts";
 import { placementAt } from "../core/motion.ts";
+import type { ObjectHit, Role } from "../dragging.ts";
 import type { AppState, Detail } from "../state.ts";
 import { type CaptureCamera, captureWith } from "./capture.ts";
 import { ObjectRenderer, type VisibleObject } from "./objects.ts";
@@ -30,6 +35,13 @@ const GIBIBYTE = 1024 ** 3;
 /** One place uses 0.4 to 0.5 GiB. Below the limit, a return to an earlier place loads nothing. */
 const TILE_MEMORY =
   ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 8 ? 3 * GIBIBYTE : GIBIBYTE;
+
+/** A small object far away is easier to select when the pointer is this wide. */
+const PICK_PX = 7;
+
+interface RayPicker {
+  pickFromRay(ray: Ray, ignored: unknown[]): { position?: Cartesian3 } | undefined;
+}
 
 export interface TileStatus {
   ready: boolean;
@@ -172,17 +184,56 @@ export class Scene {
 
   /** The point of the city below a position on the page. */
   pick(clientX: number, clientY: number): GeoPoint | null {
+    const found = this.viewer.scene.pickPosition(this.onCanvas(clientX, clientY));
+    return found ? toGeoPoint(found) : null;
+  }
+
+  /** The object below a position on the page. A building hides the objects behind it. */
+  objectAt(clientX: number, clientY: number): ObjectHit | null {
+    const { shot, t, view } = this.state;
+    const ray = this.rayAt(clientX, clientY);
+    if (this.capturing || !shot || !ray) return null;
+    // Cesium draws the scene to find an object, so most positions stop here.
+    const near = this.objectsOf(shot, t).some(({ placement, definition: { sizeM } }) => {
+      const { length, width, height } = sizeM;
+      const center = { ...placement, heightM: placement.heightM + height / 2 };
+      return isNear(view, center, Math.hypot(length, width, height) / 2, ray);
+    });
+    if (!near) return null;
+    // A path or a label can be before the object.
+    for (const found of this.viewer.scene.drillPick(this.onCanvas(clientX, clientY), 4, PICK_PX, PICK_PX)) {
+      if (found.id instanceof Entity) continue;
+      const [, objectId, role] = this.objects.keyOf(found.primitive)?.split("/") ?? [];
+      return objectId && role ? { objectId, role: role as Role } : null;
+    }
+    return null;
+  }
+
+  rayAt(clientX: number, clientY: number): Vec3 | null {
+    const ray = this.viewer.camera.getPickRay(this.onCanvas(clientX, clientY));
+    return ray ? [ray.direction.x, ray.direction.y, ray.direction.z] : null;
+  }
+
+  onPage(point: GeoPoint): { x: number; y: number } | null {
     const { scene } = this.viewer;
+    const found = SceneTransforms.worldToWindowCoordinates(scene, position(point));
     const box = scene.canvas.getBoundingClientRect();
-    const position = scene.pickPosition(new Cartesian2(clientX - box.left, clientY - box.top));
-    if (!position) return null;
-    const point = Cartographic.fromCartesian(position);
-    if (!point) return null;
-    return {
-      lat: CesiumMath.toDegrees(point.latitude),
-      lon: CesiumMath.toDegrees(point.longitude),
-      heightM: point.height,
-    };
+    return found ? { x: found.x + box.left, y: found.y + box.top } : null;
+  }
+
+  cityAlong(from: GeoPoint, direction: Vec3): GeoPoint | null {
+    const { scene, entities } = this.viewer;
+    if (this.capturing || !this.tileset || !scene.sampleHeightSupported) return null;
+    const ray = new Ray(position(from), new Cartesian3(...direction));
+    // This function of Cesium has no type. It draws one pixel, as sampleHeight does.
+    const { position: found } =
+      this.objects.hidden(() => (scene as unknown as RayPicker).pickFromRay(ray, entities.values)) ?? {};
+    return found ? toGeoPoint(found) : null;
+  }
+
+  private onCanvas(clientX: number, clientY: number): Cartesian2 {
+    const box = this.viewer.scene.canvas.getBoundingClientRect();
+    return new Cartesian2(clientX - box.left, clientY - box.top);
   }
 
   /** Height of the highest city surface at a position. It is undefined when the tiles are not on the screen. */
@@ -279,6 +330,16 @@ export class Scene {
 }
 
 const position = (point: GeoPoint): Cartesian3 => Cartesian3.fromDegrees(point.lon, point.lat, point.heightM);
+
+function toGeoPoint(position: Cartesian3): GeoPoint | null {
+  const point = Cartographic.fromCartesian(position);
+  if (!point) return null;
+  return {
+    lat: CesiumMath.toDegrees(point.latitude),
+    lon: CesiumMath.toDegrees(point.longitude),
+    heightM: point.height,
+  };
+}
 
 /** Asks the server for the reason, because Cesium gives only a status code. */
 async function explain(url: string, error: unknown): Promise<string> {

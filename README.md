@@ -182,7 +182,7 @@ npm run geoprevis -- open ~/Documents/geoprevis/my-film
 2. Drag to look around, and use **W A S D** to move.
 3. Press the name of the shot at the top, type a number, and press **Make the shot**.
 4. Press **+ Add object**, select a type, and click in the picture.
-5. Select **Moves**, then move the object to its end with the compass.
+5. Select **Moves**, then drag the object to its end.
 6. Press **Export shot**. The files are in the folder `exports` of the project.
 
 > [!NOTE]
@@ -205,9 +205,9 @@ npm run test:browser   # the editor in Chrome, with a small local city
 | Real silhouettes for people, vehicles, trains, aircraft and ships | &#x2705; |
 | Export of images and data                                         | &#x2705; |
 | Undo, automatic save and history                                  | &#x2705; |
+| Drag an object in the picture                                     | &#x2705; |
 | Commands and a skill for Claude Code, Codex and Antigravity       | &#x2705; |
 | A form for your own types, and import of 3D models                | &#x23F3; |
-| Drag an object in the picture                                     | &#x23F3; |
 | Search for a place by its name                                    | &#x23F3; |
 | Better shapes for animals                                         | &#x23F3; |
 

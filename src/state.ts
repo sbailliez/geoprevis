@@ -40,6 +40,8 @@ export class AppState {
 
   private past: Project[] = [];
   private future: Project[] = [];
+  /** The project before a drag that is not complete. */
+  private held: Project | undefined;
   private lastEdit = Number.NEGATIVE_INFINITY;
   private listeners: (() => void)[] = [];
   private projectListeners: ((project: Project) => void)[] = [];
@@ -85,12 +87,40 @@ export class AppState {
   edit(change: (project: Project) => void): void {
     const next = structuredClone(this.project);
     change(next);
+    if (this.held) {
+      this.replace(next, false);
+      return;
+    }
     const now = performance.now();
     if (now - this.lastEdit > ONE_STEP_MS || !this.past.length)
       this.past = [...this.past, this.project].slice(-UNDO_STEPS);
     this.lastEdit = now;
     this.future = [];
     this.replace(next);
+  }
+
+  get holding(): boolean {
+    return this.held !== undefined;
+  }
+
+  /** Starts a drag. Until `release`, the changes are only on the screen. They are one undo step and one save. */
+  hold(): void {
+    this.held ??= this.project;
+  }
+
+  /** Ends a drag. It keeps the changes, or puts the project back. */
+  release(keep: boolean): void {
+    const { held, project } = this;
+    this.held = undefined;
+    if (!held || held === project) return;
+    if (!keep) {
+      this.replace(held, false);
+      return;
+    }
+    this.past = [...this.past, held].slice(-UNDO_STEPS);
+    this.future = [];
+    this.lastEdit = Number.NEGATIVE_INFINITY;
+    this.replace(project);
   }
 
   get canUndo(): boolean {
@@ -102,6 +132,10 @@ export class AppState {
   }
 
   undo(): void {
+    if (this.held) {
+      this.release(false);
+      return;
+    }
     const previous = this.past.pop();
     if (!previous) return;
     this.future.push(this.project);
@@ -109,6 +143,7 @@ export class AppState {
   }
 
   redo(): void {
+    if (this.held) return;
     const next = this.future.pop();
     if (!next) return;
     this.past.push(this.project);
@@ -117,6 +152,7 @@ export class AppState {
 
   /** Shows a project that another program saved. Undo takes its change back. */
   load(project: Project): void {
+    this.release(false);
     const previous = this.shot;
     const objectIds = new Set(previous?.objects.map((o) => o.id));
     this.past = [...this.past, this.project].slice(-UNDO_STEPS);

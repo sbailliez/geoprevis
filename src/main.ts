@@ -1,6 +1,7 @@
 import "./styles.css";
 import { automate } from "./automation.ts";
 import type { Project } from "./core/model.ts";
+import { ObjectDrag } from "./dragging.ts";
 import type { ServerStatus } from "./exporter.ts";
 import { placeObject } from "./placing.ts";
 import { Saver } from "./saver.ts";
@@ -51,7 +52,8 @@ async function start(): Promise<void> {
     updateExport();
     updateOverlay();
   });
-  attachControls(scene.viewer.scene.canvas, state, (x, y) => placeObject(state, scene.pick(x, y)));
+  const objects = new ObjectDrag(state, scene);
+  attachControls(scene.viewer.scene.canvas, state, objects, (x, y) => placeObject(state, scene.pick(x, y)));
   const options = new URLSearchParams(location.search);
   if (options.has("debug")) Object.assign(window, { geoprevis: { state, scene } });
   state.notify();

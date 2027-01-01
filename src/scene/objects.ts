@@ -64,6 +64,22 @@ export class ObjectRenderer {
     }
   }
 
+  /** The key of the object that a primitive is a part of. */
+  keyOf(primitive: unknown): string | undefined {
+    for (const [key, item] of this.items) if (item.primitives.some((own) => own === primitive)) return key;
+    return undefined;
+  }
+
+  /** Runs the work while the objects are not visible. */
+  hidden<T>(work: () => T): T {
+    this.collection.show = false;
+    try {
+      return work();
+    } finally {
+      this.collection.show = true;
+    }
+  }
+
   primitives(): Primitive[] {
     return [...this.items.values()].flatMap((item) => item.primitives);
   }

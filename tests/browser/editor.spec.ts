@@ -290,3 +290,127 @@ test("exports complete images and the data, then shows the view again", async ({
   await expect(editor.locator(".readout")).toContainText("1A · 24 mm");
   await expect(editor.locator(".readout")).not.toContainText("not the saved camera");
 });
+
+/** `object` is the position where placeOnGround puts an object. */
+async function canvasPoints(page: Page) {
+  const box = await page.locator("#frame canvas").boundingBox();
+  if (!box) throw new Error("no canvas");
+  const at = (x: number, y: number) => ({ x: box.x + box.width * x, y: box.y + box.height * y });
+  return { object: at(0.5, 0.7), at };
+}
+/** Puts a car on the ground and waits until it is saved. */
+async function placeCar(page: Page, store: ProjectStore) {
+  await placeOnGround(page, "Car, sedan");
+  await expect.poll(async () => (await saved(page, store)).shots[0]?.objects.length).toBe(1);
+  return (await store.read()).project.shots[0]?.objects[0];
+}
+const cursor = (page: Page) => page.locator("#frame canvas").evaluate((canvas) => canvas.style.cursor);
+
+test("drags an object on the ground in one undo step", async ({ editor, store }) => {
+  const first = await placeCar(editor, store);
+  const { object, at } = await canvasPoints(editor);
+  const puts: string[] = [];
+  editor.on("request", (request) => request.method() === "PUT" && puts.push(request.url()));
+  await editor.mouse.move(object.x + 2, object.y - 3);
+  await expect.poll(() => cursor(editor)).toBe("grab");
+  await editor.mouse.down();
+  const target = at(0.3, 0.6);
+  await editor.mouse.move(target.x + 2, target.y - 3, { steps: 20 });
+  // A slow drag is also one step.
+  await editor.waitForTimeout(600);
+  await editor.mouse.move(target.x + 2, target.y - 3);
+  expect(puts).toEqual([]);
+  await editor.mouse.up();
+  await expect.poll(() => puts.length).toBe(1);
+  const moved = (await saved(editor, store)).shots[0]?.objects[0];
+  expect(moved?.start.lon).toBeLessThan(CITY.lon - 0.00005);
+  expect(moved?.start.lat).toBeGreaterThan((first?.start.lat ?? 0) + 0.00005);
+  expect(moved?.start.heightM).toBeCloseTo(CITY.heightM, 1);
+  // The base of the object is where the pointer shows.
+  await expect(editor.locator(".readout")).toContainText(/.*: x (29|30|31) %/);
+  await expect(editor.locator(".readout")).toContainText("on the surface");
+  await expect(editor.locator(".readout")).not.toContainText("not the saved camera");
+  await press(editor, "Undo");
+  await expect.poll(async () => (await saved(editor, store)).shots[0]?.objects[0]).toEqual(first);
+  await press(editor, "Undo");
+  await expect.poll(async () => (await saved(editor, store)).shots[0]?.objects).toEqual([]);
+});
+
+test("stops a drag with Escape, and keeps an object at the foot of a wall", async ({ editor, store }) => {
+  const before = await placeCar(editor, store);
+  const { object, at } = await canvasPoints(editor);
+  await editor.mouse.move(object.x, object.y - 3);
+  await editor.mouse.down();
+  await editor.mouse.move(at(0.2, 0.7).x, object.y, { steps: 5 });
+  await expect(editor.locator(".readout")).toContainText(/.*: x (19|20|21) %/);
+  await editor.keyboard.press("Escape");
+  await expect(editor.locator(".readout")).toContainText(/.*: x (49|50|51) %/);
+  // The button is still down. This must not move the object or the camera.
+  await editor.mouse.move(object.x + 200, object.y, { steps: 5 });
+  await editor.mouse.up();
+  await expect(editor.locator(".readout")).toContainText("heading 0.0°");
+  expect((await saved(editor, store)).shots[0]?.objects[0]).toEqual(before);
+
+  // The tower is before the camera, and its wall is at the center of the picture.
+  await editor.mouse.move(object.x, object.y - 3);
+  await editor.mouse.down();
+  await editor.mouse.move(at(0.5, 0.2).x, at(0.5, 0.2).y, { steps: 8 });
+  await editor.mouse.up();
+  await expect
+    .poll(async () => (await saved(editor, store)).shots[0]?.objects[0]?.start.lat)
+    .toBeGreaterThan(CITY.lat + 0.0015);
+  expect((await saved(editor, store)).shots[0]?.objects[0]?.start.heightM).toBeCloseTo(CITY.heightM, 1);
+});
+
+test("turns the camera with a drag on the city, and changes a height with Shift", async ({
+  editor,
+  store,
+}) => {
+  const before = await placeCar(editor, store);
+  const { object, at } = await canvasPoints(editor);
+  await editor.mouse.move(object.x, object.y - 3);
+  await editor.keyboard.down("Shift");
+  await editor.mouse.down();
+  await editor.mouse.move(object.x, object.y - 60, { steps: 5 });
+  await editor.mouse.up();
+  await editor.keyboard.up("Shift");
+  await expect
+    .poll(async () => (await saved(editor, store)).shots[0]?.objects[0]?.start.heightM)
+    .toBeGreaterThan(CITY.heightM + 3);
+  const lifted = (await saved(editor, store)).shots[0]?.objects[0];
+  expect(lifted?.start).toEqual({ ...before?.start, heightM: lifted?.start.heightM });
+
+  const city = at(0.2, 0.8);
+  await editor.mouse.move(city.x, city.y);
+  await expect.poll(() => cursor(editor)).toBe("");
+  await editor.mouse.down();
+  await editor.mouse.move(city.x + 100, city.y, { steps: 5 });
+  await editor.mouse.up();
+  await expect(editor.locator(".readout")).toContainText("heading 25.0°");
+  expect((await saved(editor, store)).shots[0]?.objects[0]).toEqual(lifted);
+});
+
+test("moves the end of a movement with a drag of its weak copy", async ({ editor, store }) => {
+  await placeCar(editor, store);
+  await press(editor, "Moves");
+  // The timeline appears and moves the picture.
+  await expect(editor.locator(".timeline")).toBeVisible();
+  const { object, at } = await canvasPoints(editor);
+  await editor.mouse.move(object.x, object.y - 3);
+  await editor.mouse.down();
+  await editor.mouse.move(at(0.75, 0.7).x, object.y - 3, { steps: 8 });
+  await editor.mouse.up();
+  await expect(editor.locator(".editor")).toContainText("Position at B");
+  const ends = async () => (await saved(editor, store)).shots[0]?.objects[0];
+  await expect.poll(async () => (await ends())?.end?.lon).toBeGreaterThan(CITY.lon + 0.0001);
+  const first = await ends();
+  await press(editor, "Go to A");
+  await editor.mouse.move(at(0.75, 0.7).x, object.y - 4);
+  await expect.poll(() => cursor(editor)).toBe("grab");
+  await editor.mouse.down();
+  await editor.mouse.move(at(0.65, 0.7).x, object.y - 4, { steps: 8 });
+  await editor.mouse.up();
+  await expect(editor.locator(".editor")).toContainText("Position at B");
+  await expect.poll(async () => (await ends())?.end?.lon).toBeLessThan((first?.end?.lon ?? 0) - 0.00005);
+  expect((await ends())?.start).toEqual(first?.start);
+});

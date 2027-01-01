@@ -7,6 +7,7 @@
 - Units are meters, seconds and degrees. Feet and mph are for display only.
 - `heightM` is above the WGS84 ellipsoid, not above sea level. Use `seaLevelM` to convert.
 - Object axes: x = right, y = front, z = up. The origin is the ground point below the object. Yaw is a compass direction.
+- A drag changes the project between `AppState.hold` and `AppState.release`. It is then one undo step and one save.
 - `sampleHeight` of Cesium ignores only the exact objects in its list. It does not look into a collection.
 - A new person or animal goes in `src/core/catalogLiving.ts`. A new vehicle, aircraft or ship goes in `src/core/catalogVehicles.ts`. Set `source`, and list each value without a source in `estimates`.
 - Shapes: `src/core/solids.ts` makes closed solids from cross-sections. People are in `shapesPeople.ts`, and vehicles are in `shapesRoad.ts`, `shapesRail.ts`, `shapesAir.ts` and `shapesShips.ts`. Each cross-section must be convex. A part with an opacity below 1 is for a turning rotor or a propeller.

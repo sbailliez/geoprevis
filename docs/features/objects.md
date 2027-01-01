@@ -20,6 +20,27 @@ A ground object, such as a car, goes to the point that you click. An aircraft st
 
 ## Move an Object
 
+### In the Picture
+
+Click an object to select it. Drag it to move it.
+
+| Input | Result |
+| --- | --- |
+| Drag an object that stands on the city | It follows the surface below the pointer. At a wall, it stays at the foot of the wall |
+| Drag an object in the air | It keeps its height and moves horizontally |
+| **Shift**+drag an object | Only its height changes |
+| **Esc** during a drag | The object goes back |
+| Drag the city | The camera turns |
+
+- An object from the types for the air, such as an airplane, always keeps its height. All other objects follow the surface if they stand on it. To put a raised object on the city again, press **Put on surface**.
+- If the object moves from A to B, the picture shows a weak copy at each end. Drag a copy to move that end. Between A and B, a click selects the object, but a drag turns the camera.
+- The object stays at its last place when the pointer is above the horizon or on a part of the city that is not loaded. The pointer then shows that the place is not possible.
+- One drag goes to a maximum of 500 m from the camera, or to 2 times the distance of the object if that is more.
+- One drag is one step of **Undo**.
+- If an object fills the picture, use the arrow keys to turn the camera.
+
+### With the Panel
+
 <img src="../assets/object-controls.png" alt="The compass, the height buttons and the distance of each click" width="420" />
 
 - **Compass.** Press N, E, S or W to move the object in that direction. The dial turns with the camera: the top is the direction in which the camera looks. If you press the letter at the top, the object moves away from you.

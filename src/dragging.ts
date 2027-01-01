@@ -1,0 +1,222 @@
+import { allDefinitions, definitionFor } from "./core/catalog.ts";
+import { levelDistanceM, levelStep, reachM, riseM, slide } from "./core/drag.ts";
+import { distanceM, type GeoPoint, localFrame, moveBy, type Vec3 } from "./core/geo.ts";
+import type { PlacedObject, Placement } from "./core/model.ts";
+import { placementAt } from "./core/motion.ts";
+import type { AppState, Slot } from "./state.ts";
+
+/** A smaller move of the pointer is a click. */
+const CLICK_PX = 4;
+/** An object that is nearer to the surface than this stands on it. Far away, the city has less detail. */
+const STANDS_M = 1;
+const STANDS_PART = 0.02;
+const SAME_PLACE_M = 0.01;
+/** The second ray, to find if the surface below the pointer is a wall. */
+const WALL_STEP_PX = 2;
+const WALL_SLOPE = 1.5;
+const WALL_HEIGHT_M = 1;
+const FROM_WALL_M = 0.5;
+/** A surface can be this much higher than the surface that the pointer shows. */
+const HEADROOM_M = 3;
+
+/** now = the object at the time on the timeline. a and b = the weak copies at the start and the end. */
+export type Role = "now" | "a" | "b";
+export interface ObjectHit {
+  objectId: string;
+  role: Role;
+}
+
+export interface DragScene {
+  objectAt(x: number, y: number): ObjectHit | null;
+  /** The direction from the camera through a position on the page. */
+  rayAt(x: number, y: number): Vec3 | null;
+  /** The position of a point on the page, or null when it is behind the camera. */
+  onPage(point: GeoPoint): { x: number; y: number } | null;
+  /** The first point of the city on a line. It ignores the objects. */
+  cityAlong(from: GeoPoint, direction: Vec3): GeoPoint | null;
+}
+
+/** The values at the start of a move. They keep the distance between the pointer and the object. */
+interface Grip {
+  lift: boolean;
+  from: Placement;
+  startRay: Vec3;
+  /** From the base of the object to the pointer. */
+  offsetX: number;
+  offsetY: number;
+  limitM: number;
+  /** The object follows the surface of the city. */
+  follows: boolean;
+  /** From the surface behind or before the base to the base, when the base is not visible. */
+  gap: { northM: number; eastM: number } | undefined;
+}
+
+/** Selects an object with a click and moves it with a drag. A drag is one undo step and one save. */
+export class ObjectDrag {
+  /** The pointer shows no place for the object. The object stays at its last place. */
+  blocked = false;
+  private press: { x: number; y: number } | undefined;
+  private grip: Grip | undefined;
+  private readonly state: AppState;
+  private readonly scene: DragScene;
+
+  constructor(state: AppState, scene: DragScene) {
+    this.state = state;
+    this.scene = scene;
+  }
+
+  /** What a press at this position does. An object between A and B has no position to change. */
+  hover(x: number, y: number): "move" | "select" | undefined {
+    const found = this.find(x, y);
+    return found && (found.slot ? "move" : "select");
+  }
+
+  /** Selects the object at this position. The result is false when a drag must turn the camera. */
+  start(x: number, y: number): boolean {
+    const found = this.find(x, y);
+    if (!found) return false;
+    const { object, slot } = found;
+    this.state.select({ objectId: object.id, ...(slot && object.end && { slot }) });
+    if (!slot) return false;
+    this.press = { x, y };
+    return true;
+  }
+
+  move(x: number, y: number, lift: boolean): void {
+    const { press, state } = this;
+    if (!press) return;
+    if (!this.grip) {
+      if (Math.hypot(x - press.x, y - press.y) < CLICK_PX) return;
+      this.grip = this.take(press.x, press.y, lift);
+      if (!this.grip) return;
+      state.hold();
+    }
+    // An undo or a change from another program ended the drag.
+    if (!state.holding) {
+      this.reset();
+      return;
+    }
+    if (this.grip.lift !== lift) this.grip = this.take(x, y, lift) ?? this.grip;
+    const place = this.placeAt(this.grip, x, y);
+    this.blocked = !place;
+    if (!place) return;
+    state.editObject((object) => {
+      if (state.slot === "end" && object.end) object.end = place;
+      else object.start = place;
+    });
+  }
+
+  drop(): void {
+    if (this.grip) this.state.release(true);
+    this.reset();
+  }
+
+  cancel(): void {
+    if (this.grip) this.state.release(false);
+    this.reset();
+  }
+
+  private reset(): void {
+    this.press = undefined;
+    this.grip = undefined;
+    this.blocked = false;
+  }
+
+  private find(x: number, y: number): { object: PlacedObject; slot: Slot | undefined } | undefined {
+    const { state } = this;
+    if (state.playing || state.flying) return undefined;
+    const hit = this.scene.objectAt(x, y);
+    const object = hit && state.shot?.objects.find((o) => o.id === hit.objectId);
+    if (!object) return undefined;
+    const slot = this.slotOf(object, hit.role);
+    const place = slot === "end" ? object.end : object.start;
+    return { object, slot: slot && place && this.scene.onPage(place) ? slot : undefined };
+  }
+
+  /** The moment that a drag changes. It is undefined for an object on its way from A to B. */
+  private slotOf(object: PlacedObject, role: Role): Slot | undefined {
+    const { start, end } = object;
+    const { shot, t, slot } = this.state;
+    if (!end || !shot) return "start";
+    // At the start of a new movement, A and B are at the same place.
+    if (distanceM(start, end) < SAME_PLACE_M) return slot;
+    if (role !== "now") return role === "a" ? "start" : "end";
+    const { terminalMps } = definitionFor(object, allDefinitions(this.state.project)).definition;
+    const now = placementAt(object, t, shot.clipSeconds, terminalMps);
+    if (distanceM(now, start) < SAME_PLACE_M) return "start";
+    return distanceM(now, end) < SAME_PLACE_M ? "end" : undefined;
+  }
+
+  private take(x: number, y: number, lift: boolean): Grip | undefined {
+    const { state, scene } = this;
+    const { object, view } = state;
+    const from = state.slot === "end" && object?.end ? object.end : object?.start;
+    const base = from && scene.onPage(from);
+    const startRay = scene.rayAt(x, y);
+    if (!object || !base || !startRay) return undefined;
+    const { definition } = definitionFor(object, allDefinitions(state.project));
+    const grip: Grip = {
+      lift,
+      from,
+      startRay,
+      offsetX: x - base.x,
+      offsetY: y - base.y,
+      limitM: reachM(view, from),
+      follows: !lift && definition.placement !== "air" && this.stands(from),
+      gap: undefined,
+    };
+    const surface = grip.follows && this.ground(base.x, base.y);
+    if (surface && levelDistanceM(surface, from) > SAME_PLACE_M) grip.gap = levelStep(surface, from);
+    return grip;
+  }
+
+  private placeAt(grip: Grip, x: number, y: number): Placement | null {
+    const { view } = this.state;
+    const { from, gap } = grip;
+    if (grip.lift) {
+      const ray = this.scene.rayAt(x, y);
+      return ray && { ...from, heightM: from.heightM + riseM(view, from, grip.startRay, ray) };
+    }
+    const [baseX, baseY] = [x - grip.offsetX, y - grip.offsetY];
+    if (!grip.follows) {
+      const ray = this.scene.rayAt(baseX, baseY);
+      return ray && slide(view, from, ray, grip.limitM);
+    }
+    let point = this.ground(baseX, baseY);
+    if (!point || levelDistanceM(view, point) > grip.limitM) return null;
+    if (gap) {
+      const beside = moveBy(point, gap.northM, gap.eastM);
+      point = this.below({ ...beside, heightM: point.heightM + HEADROOM_M }) ?? beside;
+    }
+    return { ...from, lat: point.lat, lon: point.lon, heightM: point.heightM };
+  }
+
+  private below(point: GeoPoint): GeoPoint | null {
+    const [x, y, z] = localFrame(point).up;
+    return this.scene.cityAlong(point, [-x, -y, -z]);
+  }
+
+  private stands(place: Placement): boolean {
+    const near = Math.max(STANDS_M, STANDS_PART * distanceM(this.state.view, place));
+    const surface = this.below({ ...place, heightM: place.heightM + near });
+    return surface !== null && place.heightM - surface.heightM <= near;
+  }
+
+  /** The surface at a position on the page. At a wall, it is the surface at the foot of the wall. */
+  private ground(x: number, y: number): GeoPoint | null {
+    const { view } = this.state;
+    const look = (atY: number): GeoPoint | null => {
+      const ray = this.scene.rayAt(x, atY);
+      return ray && this.scene.cityAlong(view, ray);
+    };
+    const point = look(y);
+    if (!point) return null;
+    const higher = look(y - WALL_STEP_PX);
+    const isWall = higher && higher.heightM - point.heightM > WALL_SLOPE * levelDistanceM(point, higher);
+    if (!isWall) return point;
+    const { northM, eastM } = levelStep(point, view);
+    const part = FROM_WALL_M / Math.max(FROM_WALL_M, Math.hypot(northM, eastM));
+    const foot = this.below(moveBy(point, northM * part, eastM * part));
+    return foot && point.heightM - foot.heightM > WALL_HEIGHT_M ? foot : point;
+  }
+}

@@ -52,6 +52,12 @@ Cesium waits for some tiles that contain nothing, and then a large area stays co
 
 A type is data: a size, speeds and a list of parts. `solids.ts` makes closed solids from cross-sections, and `shapes*.ts` uses them for people, road vehicles, trains, aircraft and ships. `src/scene/objects.ts` draws opaque and transparent parts separately, and it draws a line only on sharp edges.
 
+## Drag
+
+`src/scene/controls.ts` reads the mouse, and `src/dragging.ts` decides what a drag changes. `src/core/drag.ts` has the geometry of a move in the air. For the ground, `Scene.cityAlong` finds the first point of the city on a line, without the objects. Each search draws one pixel of the scene, so there is only one move in each frame.
+
+From `AppState.hold` to `AppState.release`, a change is only on the screen. Thus a drag is one undo step and one save.
+
 ## Export
 
 `src/scene/capture.ts` sets the scene to 1920 × 1080 with a fixed level of detail. It waits until no tile is missing, and takes the picture without the labels. Then it puts each setting back. `src/core/exportShot.ts` calculates the data. A browser test compares the pixels of the guide with the position in the data.

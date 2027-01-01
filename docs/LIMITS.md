@@ -25,7 +25,8 @@ This page tells you what geoprevis does not do, or does only in part.
 | A train is one straight object                   | It cannot follow a curve                                             | Use the single subway car more than one time                  |
 | Nothing moves its parts                          | People do not walk, and wheels do not turn                           | Describe the action in the notes                              |
 | Your own types need a text editor                | The editor has no form for a type                                    | See [Object types](customize/object-types.md)                 |
-| No drag in the picture                           | You move an object with the buttons and the fields                   | Type an exact value for the height and the direction          |
+| A drag does not turn an object                   | The front keeps its compass direction                                | Use the field **Faces**                                       |
+| A drag uses the city on the screen               | With the detail **Draft**, the surface is approximate                | Select more detail, then press **Put on surface**             |
 
 ## Movement
 

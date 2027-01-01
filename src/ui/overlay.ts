@@ -35,8 +35,8 @@ export function readout(state: AppState, surfaceHeight: Scene["surfaceHeight"]):
     const { definition } = definitionFor(object, definitions);
     const place = placementAt(object, t, shot.clipSeconds, definition.terminalMps);
     const notes = describeMotion(object, definition, shot.clipSeconds);
-    // The surface search draws the scene one more time, so it does not run during playback.
-    if (definition.placement === "ground" && object.motion === "steady" && !state.playing) {
+    // The surface search draws the scene one more time, so it does not run during playback or a drag.
+    if (definition.placement === "ground" && object.motion === "steady" && !state.playing && !state.holding) {
       const surface = object.id === state.objectId ? surfaceHeight(place) : undefined;
       if (surface !== undefined) notes.push(describeSupport(place.heightM, surface));
     }
@@ -67,7 +67,7 @@ export function buildOverlay(stage: HTMLElement, state: AppState, scene: Scene):
   const hint = h("p", {
     className: "hint",
     textContent:
-      "WASD move · Q/E down, up · drag look · right-drag or scroll move · Shift+scroll height · Shift fast",
+      "WASD move · Q/E down, up · drag look · right-drag or scroll move · Shift+scroll height · Shift fast · drag an object to move it · Shift+drag an object for its height · Esc cancels",
   });
   stage.append(h("div", { className: "panel" }, text, tileText), hint);
   stage.after(timeline);

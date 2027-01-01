@@ -16,7 +16,7 @@ For an index that a program can read, see [llms.txt](llms.txt).
 ## Features
 
 - [Shots and Cameras](features/shots-and-cameras.md): Make a shot, save the cameras A and B, move the camera, play the shot, and use undo.
-- [Objects](features/objects.md): Add an object, move it with the compass, and put it on the ground.
+- [Objects](features/objects.md): Add an object, drag it in the picture or move it with the compass, and put it on the ground.
 - [Movement and Gravity](features/movement-and-gravity.md): The four motions, the speed comparison, and the meaning of each warning.
 - [Export](features/export.md): The images and the data of each shot, and the rules for the Google city.
 - [Reference Frames for Nano Banana and Veo](features/reference-frames.md): The benefits, a full example with prompts and code, and which images you can send to a model.

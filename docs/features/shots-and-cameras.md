@@ -33,13 +33,15 @@ Press a card to go to that moment. The selected card also sets which position of
 
 | Input                           | Result                                  |
 | ------------------------------- | --------------------------------------- |
-| Drag                            | Look around                             |
+| Drag the city                   | Look around                             |
 | Right-drag, Alt+drag, or scroll | Move                                    |
 | Shift+scroll                    | Change the height                       |
 | **W A S D**                     | Move at 60 m/s                          |
 | **Q** and **E**                 | Down and up at 30 m/s                   |
 | Arrow keys                      | Turn and tilt                           |
 | **Shift** with a key            | 5 times faster, or 2.5 times for a turn |
+
+A drag that starts on an object [moves the object](objects.md#in-the-picture).
 
 The camera does not go below 1 m above the sea. For an exact value, use the fields in the panel:
 
