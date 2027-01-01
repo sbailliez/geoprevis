@@ -1,4 +1,5 @@
 import "./styles.css";
+import { automate } from "./automation.ts";
 import type { Project } from "./core/model.ts";
 import type { ServerStatus } from "./exporter.ts";
 import { placeObject } from "./placing.ts";
@@ -9,6 +10,7 @@ import { AppState } from "./state.ts";
 import { buildExportPanel } from "./ui/exportPanel.ts";
 import { buildOverlay } from "./ui/overlay.ts";
 import { buildSidebar } from "./ui/sidebar.ts";
+import { watchProject } from "./watcher.ts";
 
 const element = (id: string): HTMLElement => {
   const found = document.getElementById(id);
@@ -50,10 +52,12 @@ async function start(): Promise<void> {
     updateOverlay();
   });
   attachControls(scene.viewer.scene.canvas, state, (x, y) => placeObject(state, scene.pick(x, y)));
-  if (new URLSearchParams(location.search).has("debug"))
-    Object.assign(window, { geoprevis: { state, scene } });
+  const options = new URLSearchParams(location.search);
+  if (options.has("debug")) Object.assign(window, { geoprevis: { state, scene } });
   state.notify();
-  await scene.loadTiles(status.tilesUrl);
+  if (!options.has("automation")) watchProject(state, saver);
+  if (options.get("city") !== "none") await scene.loadTiles(status.tilesUrl);
+  if (options.has("automation")) automate(state, scene, status);
 }
 
 start().catch((error: Error) => {

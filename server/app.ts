@@ -122,6 +122,13 @@ async function route(req: IncomingMessage, res: ServerResponse, options: AppOpti
 
   if (path === "/api/project") {
     try {
+      // The page asks each second. Without a change, the answer is short.
+      const known = req.headers["if-none-match"];
+      if (known && known === (await store.revision())) {
+        res.writeHead(304, { "cache-control": "no-store" });
+        res.end();
+        return;
+      }
       sendJson(res, 200, await store.read());
     } catch (error) {
       throw new HttpError(422, (error as Error).message);

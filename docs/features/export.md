@@ -24,6 +24,8 @@ The images are 1920 × 1080. They do not contain paths, labels or the panel. The
 
 To use these files with an image or video model, see [Reference frames for Nano Banana and Veo](reference-frames.md).
 
+To export without the editor, use [`render`](../reference/cli.md#commands-for-scripts-and-agents).
+
 ## Time
 
 The export waits until the city is complete at a fixed level of detail. It does not depend on the setting **Detail** or on your screen. With Google tiles, a complex place such as the Brooklyn Bridge can take approximately 30 seconds for each shot.

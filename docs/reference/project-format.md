@@ -74,7 +74,9 @@ A file with a higher `schemaVersion` does not open. Update geoprevis in that cas
 
 ## Changes From a Different Program
 
-Each save contains the revision that the page read. If the file changed after that, the server refuses the save and the page shows **Not saved**. Thus two windows cannot silently replace the work of each other. Reload the page to get the new file.
+The open editor examines the file each second. If a different program changed it, the editor shows the new project and goes to the shot that changed. **Undo** takes the change back. If the file is not correct, the editor keeps its project until the file is correct again.
+
+Each save contains the revision that the page read. If you and the other program make a change at the same time, the server refuses the save and the page shows **Not saved**. Thus two windows cannot silently replace the work of each other. Reload the page to get the new file.
 
 ## History
 

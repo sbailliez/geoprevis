@@ -6,6 +6,8 @@ import { metersPerSecondToMph, metersToFeet } from "./units.ts";
 /** Standard gravity, in m/s². */
 export const GRAVITY = 9.80665;
 const STILL_M = 0.05;
+/** A calculated speed can differ from a limit by a small rounding error. */
+const ROUNDING = 1.001;
 
 type Path = Pick<PlacedObject, "start" | "end" | "motion">;
 type MotionLimits = Pick<
@@ -76,13 +78,14 @@ export function describeSpeed(speed: number, limits: MotionLimits): MotionNote |
   const { speeds, name, slowestMps } = limits;
   const fastest = speeds.at(-1);
   if (!fastest) return null;
-  if (slowestMps !== undefined && speed < slowestMps) {
+  if (slowestMps !== undefined && speed * ROUNDING < slowestMps) {
     return note(`too slow to fly, minimum ${mph(slowestMps)}`, true);
   }
-  if (speed > fastest.maxMps) return note(`too fast for ${name}, maximum ${mph(fastest.maxMps)}`, true);
-  const match = speeds.find((s) => speed <= s.maxMps);
+  if (speed > fastest.maxMps * ROUNDING)
+    return note(`too fast for ${name}, maximum ${mph(fastest.maxMps)}`, true);
+  const match = speeds.find((s) => speed <= s.maxMps * ROUNDING);
   if (!match) return null;
-  return note(speed < match.minMps ? `slower than ${match.name}` : match.name);
+  return note(speed * ROUNDING < match.minMps ? `slower than ${match.name}` : match.name);
 }
 
 /** The facts about the movement of an object: speed, comparison with the usual speeds, and gravity. */

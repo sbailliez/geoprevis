@@ -8,7 +8,7 @@ The server is for the editor. It is not a public interface, and it can change. I
 
 | Request                        | Result                                                                                                                 |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/project`             | The project and its `revision`                                                                                         |
+| `GET /api/project`             | The project and its `revision`. With the last revision in `If-None-Match`, the answer is 304                                                                                       |
 | `PUT /api/project`             | Saves the project. The header `If-Match` must contain the revision that you read. The answer contains the new revision |
 | `GET /api/status`              | Source of the city, export folder, permission for city images, and the number of root requests since the start         |
 | `PUT /api/export/<name>`       | Saves one export file. Only the file names of an [export](../features/export.md#files) are permitted                   |

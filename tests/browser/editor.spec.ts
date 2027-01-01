@@ -3,9 +3,12 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
+import { editObject, editShot, readSurface, renderShots } from "../../server/agentCommands.ts";
 import { createApp } from "../../server/app.ts";
 import { GoogleTiles } from "../../server/googleTiles.ts";
 import { ProjectStore } from "../../server/projectStore.ts";
+import { addObject } from "../../src/core/addObject.ts";
+import { allDefinitions } from "../../src/core/catalog.ts";
 import { emptyProject, type Project } from "../../src/core/model.ts";
 import { CITY, writeCity } from "../fixtures/city.ts";
 
@@ -152,11 +155,66 @@ test("makes a shot without a dialog and refuses a number that exists", async ({ 
 });
 
 test("shows a conflict when the file changed", async ({ editor, store }) => {
+  // Without this, the editor shows the other project before the click.
+  await editor.route("**/api/project", (route) =>
+    route.request().method() === "GET" ? route.abort() : route.continue(),
+  );
   const { revision } = await store.read();
   await store.write(emptyProject("Other"), revision);
   await press(editor, "Save view to B");
   await expect(editor.locator(".save")).toContainText("Not saved: Another window");
   expect((await store.read()).project.name).toBe("Other");
+});
+
+test("shows the change of another program, and undo takes it back", async ({ editor, store }) => {
+  const { project, revision } = await store.read();
+  const next = structuredClone(project);
+  const person = allDefinitions(next).get("human");
+  if (!next.shots[1] || !person) throw new Error("no shot or no type");
+  addObject(next.shots[1], person, { lat: CITY.lat, lon: CITY.lon, heightM: 10, yaw: 0 });
+  await store.write(next, revision);
+  await expect(editor.locator(".current")).toContainText("1B");
+  await expect(editor.locator(".objects")).toContainText("Person, 6 ft");
+  await expect(editor.locator(".save")).toHaveText("Saved");
+  expect((await store.read()).project).toEqual(next);
+  await press(editor, "Undo");
+  await expect.poll(async () => (await store.read()).project).toEqual(project);
+});
+
+test("finds the surface and exports without a window", async ({ store }) => {
+  test.setTimeout(process.env.CI || process.env.SOFTWARE_GL ? 300_000 : 60_000);
+  const city = join(store.dir, "..", "city");
+  await mkdir(city);
+  await writeCity(city);
+  const exportDir = join(store.dir, "exports");
+  const folders = { localTilesDir: city, exportDir };
+  await editShot(store, folders, "1C", {
+    camera: `${CITY.lat},${CITY.lon},surface+2`,
+    end: "10,0,surface+3",
+  });
+  const moving = (await store.read()).project.shots[2];
+  expect(moving?.cameraStart.heightM).toBeCloseTo(CITY.heightM + 2, 1);
+  expect(moving?.cameraEnd?.heightM).toBeCloseTo(CITY.heightM + 3, 1);
+  await editObject(store, folders, "1B", "sedan", { at: "60,0,surface", speed: "20mph", direction: "right" });
+  await editObject(store, folders, "1B", "human", { at: "200,0,surface", motion: "fall" });
+  const [car, person] = (await store.read()).project.shots[1]?.objects ?? [];
+  expect(car?.start.heightM).toBeCloseTo(CITY.heightM, 1);
+  expect(car?.end?.heightM).toBeCloseTo(CITY.heightM, 1);
+  // The tower is there, and its roof is the highest surface.
+  expect(person?.start.heightM).toBeCloseTo(CITY.heightM + 100, 1);
+  const heights = JSON.parse(await readSurface(store, folders, "1B", ["60,0", "200,0"], { json: true }));
+  expect(heights[1].aboveSeaLevelM - heights[0].aboveSeaLevelM).toBeCloseTo(100, 1);
+  const { text, problems } = await renderShots(store, folders, { shot: ["1B"], json: true });
+  expect(problems).toBe(0);
+  expect(JSON.parse(text)).toMatchObject({ city: "local", problems: [] });
+  expect((await readdir(exportDir)).length).toBe(5);
+  const preview = { ...folders, exportDir: join(store.dir, "preview") };
+  await renderShots(store, preview, { shot: ["1B"], "no-city": true });
+  expect((await readdir(preview.exportDir)).sort()).toEqual([
+    "1B_end_guide.jpg",
+    "1B_shot.json",
+    "1B_start_guide.jpg",
+  ]);
 });
 
 test("exports complete images and the data, then shows the view again", async ({ editor, store }) => {

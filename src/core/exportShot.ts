@@ -1,5 +1,5 @@
 import { toDegrees } from "./angles.ts";
-import { cameraAt, horizontalFov, projectObject } from "./camera.ts";
+import { cameraAt, type FramePosition, horizontalFov, projectObject } from "./camera.ts";
 import { definitionFor } from "./catalog.ts";
 import { aboveSeaLevelM, distanceM } from "./geo.ts";
 import { type ObjectDefinition, SENSOR_WIDTH_MM, type Shot } from "./model.ts";
@@ -71,6 +71,11 @@ export interface CityInfo {
   failedTiles: number;
 }
 
+/** A part of the object is in the frame. A building can still hide it. */
+export const inFrame = (at: FramePosition): boolean =>
+  Math.abs(at.xPercent - 50) < 50 + at.widthPercent / 2 &&
+  Math.abs(at.yPercent - 50) < 50 + at.heightPercent / 2;
+
 const round = (value: number, digits: number): number => Number(value.toFixed(digits));
 
 /** The facts about a shot for the person or the program that makes the final image. */
@@ -118,9 +123,7 @@ export function exportData(
               widthPercent: round(at.widthPercent, 2),
               heightPercent: round(at.heightPercent, 2),
               distanceM: round(at.distanceM, 2),
-              visible:
-                Math.abs(at.xPercent - 50) < 50 + at.widthPercent / 2 &&
-                Math.abs(at.yPercent - 50) < 50 + at.heightPercent / 2,
+              visible: inFrame(at),
             },
           };
         }),

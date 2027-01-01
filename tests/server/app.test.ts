@@ -101,6 +101,12 @@ describe("project", () => {
     expect((await put("Three")).status).toBe(409);
     expect(JSON.parse((await send("/api/project")).body).project.name).toBe("Two");
   });
+  it("gives a short answer when the page has the last revision", async () => {
+    const { revision } = JSON.parse((await send("/api/project")).body);
+    const same = await send("/api/project", { headers: { "if-none-match": revision } });
+    expect([same.status, same.body]).toEqual([304, ""]);
+    expect((await send("/api/project", { headers: { "if-none-match": "old" } })).status).toBe(200);
+  });
   it("refuses text, damaged JSON, a wrong project and a missing revision", async () => {
     const put = (headers: Record<string, string>, body: string) =>
       send("/api/project", { method: "PUT", headers, body });

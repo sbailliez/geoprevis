@@ -41,6 +41,11 @@ export class ProjectStore {
     return { project: parseProject(value), revision: revisionOf(text) };
   }
 
+  /** The revision of the file, without a check of its content. */
+  async revision(): Promise<string> {
+    return revisionOf(await readFile(this.file, "utf8"));
+  }
+
   /** Makes a new project. It never replaces a project that exists. */
   async create(project: Project): Promise<void> {
     await mkdir(this.dir, { recursive: true });

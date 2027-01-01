@@ -9,6 +9,7 @@
   <p>
     <a href="#about">About</a> &middot;
     <a href="#reference-frames-for-nano-banana-and-veo">Nano Banana &amp; Veo</a> &middot;
+    <a href="#agent-friendly">Agents</a> &middot;
     <a href="#screenshots">Screenshots</a> &middot;
     <a href="#why-geoprevis">Why geoprevis</a> &middot;
     <a href="#install--quickstart">Install</a> &middot;
@@ -85,6 +86,28 @@ the left and 50 % from the top, and it fills 14 % of the width.
 ```
 
 [The full example](docs/features/reference-frames.md) has each prompt, the code for each model and a comparison with the guide. Google does not permit its own city tiles as input for a model: that page tells you what to send.
+
+## Agent Friendly
+
+**Tell Claude Code, Codex or Antigravity what you want to see, and it makes the shot.** The repository contains a skill for the three agents. Start one in this folder and write:
+
+```text
+Use geoprevis. In ~/Documents/geoprevis/my-film, make shot 2A: a camera at eye level at
+40.7061, -73.9969 that looks to the north-west, 35 mm, 4 seconds. A city bus goes away from us
+at 25 mph, and a helicopter crosses from left to right above the street. Check it and export it.
+```
+
+| Agent | Start | Call the skill |
+| :--- | :--- | :--- |
+| **Claude Code** | `claude` | `/geoprevis` |
+| **Codex** | `codex` | `$geoprevis` |
+| **Antigravity** | `agy`, or the editor | `/geoprevis` |
+
+- **Exact commands.** The agent writes "30 m forward, 4 m to the left, on the surface, 25 mph". geoprevis calculates the position on the earth.
+- **Facts, not guesses.** Each change gives the position in the frame, the distance, the speed and the warnings, as text or JSON.
+- **You see it.** The open editor shows each change after approximately 1 second, and **Undo** takes it back.
+
+[Use with Claude Code, Codex and Antigravity](docs/features/agents.md) explains the setup in other folders, the permissions and the rules for the Google city.
 
 ## Screenshots
 
@@ -182,6 +205,7 @@ npm run test:browser   # the editor in Chrome, with a small local city
 | Real silhouettes for people, vehicles, trains, aircraft and ships | &#x2705; |
 | Export of images and data                                         | &#x2705; |
 | Undo, automatic save and history                                  | &#x2705; |
+| Commands and a skill for Claude Code, Codex and Antigravity       | &#x2705; |
 | A form for your own types, and import of 3D models                | &#x23F3; |
 | Drag an object in the picture                                     | &#x23F3; |
 | Search for a place by its name                                    | &#x23F3; |
@@ -204,7 +228,7 @@ npm run test:browser   # the editor in Chrome, with a small local city
 Start at the [documentation index](docs/README.md), or give [llms.txt](docs/llms.txt) to a program.
 
 - **Getting Started:** [What's geoprevis](docs/what-is-geoprevis.md) &middot; [Installation](docs/installation.md)
-- **Features:** [Shots and Cameras](docs/features/shots-and-cameras.md) &middot; [Objects](docs/features/objects.md) &middot; [Movement and Gravity](docs/features/movement-and-gravity.md) &middot; [Export](docs/features/export.md) &middot; [Reference Frames for Nano Banana and Veo](docs/features/reference-frames.md) &middot; [City Tiles](docs/features/city-tiles.md)
+- **Features:** [Shots and Cameras](docs/features/shots-and-cameras.md) &middot; [Objects](docs/features/objects.md) &middot; [Movement and Gravity](docs/features/movement-and-gravity.md) &middot; [Export](docs/features/export.md) &middot; [Reference Frames for Nano Banana and Veo](docs/features/reference-frames.md) &middot; [Use with Claude Code, Codex and Antigravity](docs/features/agents.md) &middot; [City Tiles](docs/features/city-tiles.md)
 - **Customize:** [Configuration](docs/customize/configuration.md) &middot; [Object Types](docs/customize/object-types.md)
 - **Reference:** [Command Line](docs/reference/cli.md) &middot; [Object Catalog](docs/reference/catalog.md) &middot; [Motion and Sources](docs/reference/motion.md) &middot; [Project Format](docs/reference/project-format.md) &middot; [Export Data](docs/reference/export-data.md) &middot; [Server API](docs/reference/server-api.md)
 - **Internals:** [Architecture](docs/ARCHITECTURE.md) &middot; [Known Limits](docs/LIMITS.md) &middot; [Development](docs/development.md)

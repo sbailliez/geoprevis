@@ -29,6 +29,65 @@ npm run geoprevis -- <command>
 
 To open 2 projects at the same time, use 2 ports.
 
+## Commands for Scripts and Agents
+
+These commands do not open a window. Each one accepts `--json`. [Use with Claude Code, Codex and Antigravity](../features/agents.md) shows how an agent uses them.
+
+| Command | Result |
+| --- | --- |
+| `types [words]` | The object types that have each word in their name, category or tags, with their size and speeds. `--project <folder>` includes the types of a project |
+| `check <folder>` | The facts and the warnings of each shot. It does not load the city |
+| `render <folder>` | The same files as **Export**. `--no-city` draws only the objects |
+| `surface <folder> <shot> <forward,right>...` | The height of the city at one or more positions from camera A. It changes nothing |
+| `shot <folder> <shot>` | Makes a shot, or changes the options that you give |
+| `object <folder> <shot> <type>` | Adds an object. With the ID of an object in place of a type, it changes that object |
+
+`check` and `render` use all shots. `--shot <id>` selects one, and you can write it more than one time. `render`, `surface`, `shot` and `object` also accept `--tiles` and `--export`.
+
+### Options of `shot`
+
+| Option | Purpose |
+| --- | --- |
+| `--camera <lat,lon,height>` | Camera A. It is necessary for a new shot. The height is above sea level |
+| `--heading`, `--pitch`, `--lens` | Direction, tilt and focal length of camera A. A new shot has 0°, 0° and 35 mm |
+| `--end <forward,right,up>` | Camera B, in meters from camera A. `none` removes camera B |
+| `--end-heading`, `--end-pitch`, `--end-lens` | The values of camera B. Without them, camera B has those of camera A |
+| `--seconds`, `--name`, `--notes` | Length of the clip and texts. A new shot has 4 seconds |
+| `--remove` | Removes the shot |
+
+### Options of `object`
+
+| Option | Purpose |
+| --- | --- |
+| `--at <forward,right,up>` | Position A, in meters from camera A. It is necessary for a new object |
+| `--to <forward,right,up>` | Position B, in meters from camera A. `none` removes the movement |
+| `--speed <speed> --direction <direction>` | Calculates position B from the length of the clip |
+| `--motion steady`, `fall` or `arc` | [The movement](../features/movement-and-gravity.md). A fall without `--to` goes to the surface below |
+| `--facing <direction>` | The front of the object. Without it, a new object that moves looks where it goes |
+| `--label <text>` | The name in the panel |
+| `--remove` | Removes the object |
+
+### Values
+
+- **Forward** is the compass direction of camera A, and it is horizontal. A negative value is behind, to the left or below.
+- **Direction** is a compass angle, or `left`, `right`, `away` or `toward` for camera A.
+- **Speed** has a unit: `40mph`, `18mps`, `60kmh` or `120kn`.
+- **Height** can be `surface` or `surface+1.7`. This is the highest surface of the city at that position: a street, a roof, a bridge or a tree. The command then loads the city one time in a hidden browser.
+
+```sh
+npm run -s geoprevis -- shot my-film 1A --camera 40.7061,-73.9969,surface+1.7 --heading 300 --pitch -2
+npm run -s geoprevis -- object my-film 1A aw139 --at 120,-40,40 --speed 60kn --direction right
+```
+
+### The Answer
+
+`check`, `shot` and `object` give the same facts as [the data of an export](export-data.md), without the city. They also give:
+
+| Field | Content |
+| --- | --- |
+| `warnings` | The problems of the shot as text |
+| `objects[].track` | At 5 times of the clip: the center of the object in the frame, and `inFramePercent`, the part of the object in the frame |
+
 ## Correct a Generated Clip
 
 `npm run retime` is a separate command. It corrects the speed of a clip from a video model with the data file of the shot. See [Correct the timing](../features/reference-frames.md#step-4-correct-the-timing).
@@ -39,4 +98,4 @@ npm run retime -- --help
 
 ## Exit Code
 
-The exit code is 0 after a success and 1 after an error. The error text goes to the error output.
+The exit code is 0 after a success and 1 after an error. A `render` with a problem in a shot also gives 1. A warning of `check` gives 0. The error text goes to the error output.

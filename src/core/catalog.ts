@@ -119,16 +119,26 @@ export function definitionFor(
   return { definition, missing: true };
 }
 
-/** Finds the types that have each word in their name, category or tags. */
+/**
+ * Finds the types that have each word in their name, category or tags. If a word can start there, only those types
+ * count. Thus "bus" does not find an Airbus, but "copter" finds a helicopter.
+ */
 export function searchDefinitions(
   definitions: Iterable<ObjectDefinition>,
   query: string,
 ): ObjectDefinition[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return [...definitions].filter(({ name, category, tags }) => {
-    const text = [name, category, ...tags].join(" ").toLowerCase();
-    return words.every((word) => text.includes(word));
+  const found = [...definitions]
+    .map((definition) => {
+      const { name, category, tags } = definition;
+      return { definition, text: [name, category, ...tags].join(" ").toLowerCase() };
+    })
+    .filter(({ text }) => words.every((word) => text.includes(word)));
+  const exact = found.filter(({ text }) => {
+    const starts = text.split(/[^a-z0-9]+/);
+    return words.every((word) => starts.some((start) => start.startsWith(word)));
   });
+  return (exact.length ? exact : found).map(({ definition }) => definition);
 }
 
 /** Size, usual speeds and source, for a tooltip. */

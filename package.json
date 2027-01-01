@@ -26,6 +26,7 @@
   "dependencies": {
     "cesium": "1.148.1",
     "egm96-universal": "1.2.1",
+    "playwright-core": "1.66.1",
     "vite": "8.4.6",
     "zod": "4.6.7"
   },

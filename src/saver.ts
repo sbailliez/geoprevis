@@ -11,7 +11,8 @@ export class Saver {
   private pending: Project | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private active = false;
-  private revision: string;
+  /** The revision of the file that the page shows. */
+  revision: string;
   private readonly onStatus: () => void;
   private readonly fetcher: typeof fetch;
 

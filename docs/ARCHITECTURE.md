@@ -40,6 +40,8 @@ geoprevis has a small local server and one page. Both use the same core for the 
 
 `ProjectStore` compares the revision, checks the project, writes a temporary file and renames it. A crash thus cannot leave half a file. The revision is a hash of the file text, so a change from a text editor also counts.
 
+`src/watcher.ts` asks the server each second for a new revision, and `AppState.load` shows the new project.
+
 ## City
 
 `GoogleTiles` sends the tile requests to Google and adds the credential. The address of each tile contains the session of its root file. The server gives the root file a tag with its time, so the browser can use its cache again after a reload for 2 hours.
@@ -53,6 +55,10 @@ A type is data: a size, speeds and a list of parts. `solids.ts` makes closed sol
 ## Export
 
 `src/scene/capture.ts` sets the scene to 1920 × 1080 with a fixed level of detail. It waits until no tile is missing, and takes the picture without the labels. Then it puts each setting back. `src/core/exportShot.ts` calculates the data. A browser test compares the pixels of the guide with the position in the data.
+
+## Commands for Agents
+
+`server/agentCommands.ts` changes the project with `ProjectStore`, as the server does. `src/core/relative.ts` changes meters from the camera into a position, and `src/core/report.ts` calculates the facts and warnings. For the surface of the city and for `render`, `server/hiddenBrowser.ts` starts a temporary server and opens the page in Chrome without a window. The page then gives its functions in `src/automation.ts` to the command.
 
 ## Security
 

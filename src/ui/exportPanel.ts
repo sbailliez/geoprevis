@@ -36,7 +36,7 @@ export function buildExportPanel(
         progress.textContent = text;
       };
       const { files, problems } = await exportShots(shots, state, scene, server, show, stop.signal);
-      result.textContent = [`${files} files saved in ${server.exportDir}`, ...problems].join("\n");
+      result.textContent = [`${files.length} files saved in ${server.exportDir}`, ...problems].join("\n");
       result.classList.toggle("bad", problems.length > 0);
     } catch (error) {
       result.textContent = `The export failed: ${(error as Error).message}`;

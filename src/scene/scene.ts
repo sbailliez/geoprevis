@@ -198,6 +198,22 @@ export class Scene {
     return this.surface.height;
   }
 
+  /** Loads the city at each position in full detail and gives its highest surface. The camera does not move. */
+  async surfaceHeights(points: Pick<GeoPoint, "lat" | "lon">[]): Promise<(number | null)[]> {
+    const { scene } = this.viewer;
+    if (!this.tileset) throw new Error(this.tiles.error || "The city is not loaded");
+    const ignored = [...this.objects.primitives(), ...this.viewer.entities.values];
+    const positions = points.map(({ lat, lon }) => Cartographic.fromDegrees(lon, lat));
+    // Cesium finishes this work only while it draws.
+    const draw = setInterval(() => scene.requestRender(), 30);
+    try {
+      const found = await scene.sampleHeightMostDetailed(positions, ignored);
+      return found.map((point) => point?.height ?? null);
+    } finally {
+      clearInterval(draw);
+    }
+  }
+
   private objectsOf(shot: Shot, t: number): VisibleObject[] {
     const definitions = allDefinitions(this.state.project);
     return shot.objects.flatMap((object) => {

@@ -1,0 +1,380 @@
+import { resolve } from "node:path";
+import type { ParseArgsConfig } from "node:util";
+import { addObject } from "../src/core/addObject.ts";
+import { normalizeDegrees } from "../src/core/angles.ts";
+import { allDefinitions, describeType, searchDefinitions } from "../src/core/catalog.ts";
+import { type GeoPoint, seaLevelM } from "../src/core/geo.ts";
+import {
+  type CameraKey,
+  type PlacedObject,
+  type Placement,
+  type Project,
+  parseProject,
+  type Shot,
+} from "../src/core/model.ts";
+import {
+  directionOr,
+  fromCamera,
+  type Height,
+  moveToward,
+  parseDirection,
+  parseHeight,
+  parseRelativePoint,
+  parseSpeed,
+} from "../src/core/relative.ts";
+import { reportText, shotReport } from "../src/core/report.ts";
+import { cityPermitted, withHiddenBrowser } from "./hiddenBrowser.ts";
+import type { ServerFolders } from "./projectServer.ts";
+import { ProjectStore, RevisionConflict } from "./projectStore.ts";
+
+const text = { type: "string" } as const;
+const flag = { type: "boolean" } as const;
+export const AGENT_OPTIONS = {
+  json: flag,
+  project: text,
+  shot: { type: "string", multiple: true },
+  "no-city": flag,
+  remove: flag,
+  name: text,
+  notes: text,
+  seconds: text,
+  camera: text,
+  heading: text,
+  pitch: text,
+  lens: text,
+  end: text,
+  "end-heading": text,
+  "end-pitch": text,
+  "end-lens": text,
+  at: text,
+  facing: text,
+  to: text,
+  direction: text,
+  speed: text,
+  motion: text,
+  label: text,
+} as const satisfies ParseArgsConfig["options"];
+
+type Options = {
+  [K in keyof typeof AGENT_OPTIONS]?: (typeof AGENT_OPTIONS)[K] extends { multiple: true }
+    ? string[]
+    : (typeof AGENT_OPTIONS)[K] extends { type: "boolean" }
+      ? boolean
+      : string;
+};
+
+/** Node reads "--pitch -10" as 2 options. This function makes "--pitch=-10" from it. */
+export function joinNegativeValues(args: string[]): string[] {
+  const joined: string[] = [];
+  for (const arg of args) {
+    const before = joined.at(-1);
+    if (/^-[\d.]/.test(arg) && before?.startsWith("--") && !before.includes("="))
+      joined[joined.length - 1] = `${before}=${arg}`;
+    else joined.push(arg);
+  }
+  return joined;
+}
+
+const json = (value: unknown): string => JSON.stringify(value, null, 2);
+
+function numberOf(options: Options, name: keyof Options & string): number | undefined {
+  const value = options[name];
+  if (value === undefined) return undefined;
+  const number = value === "" ? Number.NaN : Number(value);
+  if (!Number.isFinite(number)) throw new Error(`--${name} must be a number`);
+  return number;
+}
+
+export async function listTypes(words: string, options: Options): Promise<string> {
+  let project: Pick<Project, "objectDefinitions"> = { objectDefinitions: [] };
+  if (options.project) project = (await new ProjectStore(resolve(options.project)).read()).project;
+  const found = searchDefinitions(allDefinitions(project).values(), words);
+  if (options.json) return json(found.map(({ shape: _, ...facts }) => facts));
+  if (!found.length) return "No type has these words";
+  return found
+    .map((type) => `${type.id}  ${type.name}\n  ${describeType(type).replaceAll("\n", "\n  ")}`)
+    .join("\n");
+}
+
+function selectShots(project: Project, ids: string[] | undefined): Shot[] {
+  for (const id of ids ?? []) findShot(project, id);
+  return project.shots.filter((shot) => !ids || ids.includes(shot.id));
+}
+
+function findShot(project: Project, id: string): Shot {
+  const shot = project.shots.find((s) => s.id === id);
+  if (!shot) throw new Error(`There is no shot ${id}. Shots: ${project.shots.map((s) => s.id).join(", ")}`);
+  return shot;
+}
+
+export async function checkShots(store: ProjectStore, options: Options): Promise<string> {
+  const { project } = await store.read();
+  const reports = selectShots(project, options.shot).map((shot) => shotReport(shot, project));
+  if (options.json) return json({ project: project.name, shots: reports });
+  return reports.map(reportText).join("\n\n") || "The project has no shots";
+}
+
+export async function renderShots(
+  store: ProjectStore,
+  folders: ServerFolders,
+  options: Options,
+): Promise<{ text: string; problems: number }> {
+  const { project } = await store.read();
+  const ids = selectShots(project, options.shot).map((shot) => shot.id);
+  if (!ids.length) throw new Error("The project has no shots");
+  const withCity = !options["no-city"] && (await cityPermitted(folders));
+  const result = await withHiddenBrowser(store, folders, withCity, (page) => page.render(ids, withCity));
+  const files = result.files.map((file) => resolve(folders.exportDir, file));
+  // An agent must know which city it sees: Google does not permit its city as input for a model.
+  const city = withCity && (folders.localTilesDir ? "local" : "google");
+  const report = { city, files, problems: result.problems };
+  return {
+    text: options.json
+      ? json(report)
+      : [
+          ...files,
+          ...(withCity ? [] : ["The images contain only the objects, without the city"]),
+          ...result.problems.map((problem) => `PROBLEM  ${problem}`),
+        ].join("\n"),
+    problems: result.problems.length,
+  };
+}
+
+/** Gives the height above the ellipsoid. `base` is the height that a value without "surface" starts from. */
+type Resolver = (point: Pick<GeoPoint, "lat" | "lon">, height: Height, base: number) => number;
+
+/**
+ * Runs the change to find the positions that need the city. It asks the city for their heights and runs the change
+ * again, until each height is known. Then it saves the project.
+ */
+async function change(
+  store: ProjectStore,
+  folders: ServerFolders,
+  edit: (project: Project, height: Resolver) => void,
+): Promise<Project> {
+  const { project, revision } = await store.read();
+  const key = ({ lat, lon }: Pick<GeoPoint, "lat" | "lon">): string => `${lat},${lon}`;
+  const needed = new Map<string, Pick<GeoPoint, "lat" | "lon">>();
+  const surfaces = new Map<string, number>();
+  const height: Resolver = (point, { surface: onSurface, meters }, base) => {
+    if (!onSurface) return base + meters;
+    const surface = surfaces.get(key(point));
+    if (surface === undefined) needed.set(key(point), { lat: point.lat, lon: point.lon });
+    return (surface ?? 0) + meters;
+  };
+  const attempt = (): Project => {
+    needed.clear();
+    const draft = structuredClone(project);
+    edit(draft, height);
+    return draft;
+  };
+  let next = attempt();
+  if (needed.size) {
+    await withHiddenBrowser(store, folders, true, async (page) => {
+      // A known height moves the next position by some millimeters, so the city can get a second question.
+      while (needed.size) {
+        const points = [...needed.values()];
+        const found = await page.surfaceHeights(points);
+        points.forEach((point, i) => {
+          const surface = found[i];
+          if (surface === null || surface === undefined)
+            throw new Error(`The city has no surface at ${point.lat.toFixed(6)}, ${point.lon.toFixed(6)}`);
+          surfaces.set(key(point), surface);
+        });
+        next = attempt();
+      }
+    });
+  }
+  const checked = parseProject(next);
+  try {
+    await store.write(checked, revision);
+  } catch (error) {
+    if (!(error instanceof RevisionConflict)) throw error;
+    throw new Error("Another program changed the project during this command. Run the command again.");
+  }
+  return checked;
+}
+
+/** Gives the height of the city at positions from camera A. It changes nothing. */
+export async function readSurface(
+  store: ProjectStore,
+  folders: ServerFolders,
+  shotId: string,
+  positions: string[],
+  options: Options,
+): Promise<string> {
+  const camera = findShot((await store.read()).project, shotId).cameraStart;
+  const points = positions.map((position) => {
+    const [forward, right, ...rest] = position.split(",");
+    if (!forward || !right || rest.length)
+      throw new Error(`"${position}" is not forward,right. Example: 30,4`);
+    return fromCamera(camera, parseRelativePoint(`${position},0`));
+  });
+  const heights = await withHiddenBrowser(store, folders, true, (page) => page.surfaceHeights(points));
+  const found = points.map(({ lat, lon }, i) => {
+    const height = heights[i] ?? null;
+    return {
+      position: positions[i],
+      lat,
+      lon,
+      aboveSeaLevelM: height === null ? null : Number((height - seaLevelM({ lat, lon })).toFixed(2)),
+      aboveCameraM: height === null ? null : Number((height - camera.heightM).toFixed(2)),
+    };
+  });
+  if (options.json) return json(found);
+  return found
+    .map(({ position, aboveSeaLevelM, aboveCameraM }) =>
+      aboveSeaLevelM === null
+        ? `${position}: no surface`
+        : `${position}: ${aboveSeaLevelM} m above sea, ${aboveCameraM} m from the height of camera A`,
+    )
+    .join("\n");
+}
+
+function answer(project: Project, shotId: string, options: Options): string {
+  const shot = project.shots.find((s) => s.id === shotId);
+  if (!shot) return options.json ? json({ removed: shotId }) : `Removed the shot ${shotId}`;
+  const report = shotReport(shot, project);
+  return options.json ? json(report) : reportText(report);
+}
+
+export async function editShot(
+  store: ProjectStore,
+  folders: ServerFolders,
+  id: string,
+  options: Options,
+): Promise<string> {
+  const project = await change(store, folders, (draft, height) => {
+    if (options.remove) {
+      const shot = findShot(draft, id);
+      draft.shots = draft.shots.filter((s) => s !== shot);
+      return;
+    }
+    let shot = draft.shots.find((s) => s.id === id);
+    if (!shot) {
+      if (!options.camera) throw new Error(`The shot ${id} is new, so --camera lat,lon,height is necessary`);
+      const cameraStart = { lat: 0, lon: 0, heightM: 0, heading: 0, pitch: 0, lensMm: 35 };
+      shot = { id, name: "", notes: "", clipSeconds: 4, cameraStart, objects: [] };
+      draft.shots.push(shot);
+    }
+    if (options.name !== undefined) shot.name = options.name;
+    if (options.notes !== undefined) shot.notes = options.notes;
+    shot.clipSeconds = numberOf(options, "seconds") ?? shot.clipSeconds;
+    shot.cameraStart = startCamera(shot.cameraStart, options, height);
+    const end = endCamera(shot, options, height);
+    if (end) shot.cameraEnd = end;
+    else delete shot.cameraEnd;
+  });
+  return answer(project, id, options);
+}
+
+function startCamera(current: CameraKey, options: Options, height: Resolver): CameraKey {
+  const camera = {
+    ...current,
+    heading: normalizeDegrees(numberOf(options, "heading") ?? current.heading),
+    pitch: numberOf(options, "pitch") ?? current.pitch,
+    lensMm: numberOf(options, "lens") ?? current.lensMm,
+  };
+  if (options.camera === undefined) return camera;
+  const [lat, lon, up, ...rest] = options.camera.split(",");
+  if (!lat?.trim() || !lon?.trim() || !up || rest.length || Number.isNaN(Number(lat) + Number(lon)))
+    throw new Error("--camera must be lat,lon,height. Example: 40.7061,-73.9969,surface+1.7");
+  const point = { lat: Number(lat), lon: Number(lon) };
+  return { ...camera, ...point, heightM: height(point, parseHeight(up), seaLevelM(point)) };
+}
+
+function endCamera(shot: Shot, options: Options, height: Resolver): CameraKey | undefined {
+  if (options.end === "none") return undefined;
+  const names = ["end", "end-heading", "end-pitch", "end-lens"] as const;
+  if (names.every((name) => options[name] === undefined)) return shot.cameraEnd;
+  const current = shot.cameraEnd ?? shot.cameraStart;
+  const camera = {
+    ...current,
+    heading: normalizeDegrees(numberOf(options, "end-heading") ?? current.heading),
+    pitch: numberOf(options, "end-pitch") ?? current.pitch,
+    lensMm: numberOf(options, "end-lens") ?? current.lensMm,
+  };
+  if (options.end === undefined) return camera;
+  return { ...camera, ...relative(shot.cameraStart, options.end, height) };
+}
+
+function relative(camera: CameraKey, value: string, height: Resolver): GeoPoint {
+  const position = parseRelativePoint(value);
+  const point = fromCamera(camera, position);
+  return { ...point, heightM: height(point, position.up, camera.heightM) };
+}
+
+export async function editObject(
+  store: ProjectStore,
+  folders: ServerFolders,
+  shotId: string,
+  name: string,
+  options: Options,
+): Promise<string> {
+  const project = await change(store, folders, (draft, height) => {
+    const shot = findShot(draft, shotId);
+    const existing = shot.objects.find((o) => o.id === name);
+    if (options.remove) {
+      if (!existing) throw new Error(noObject(shot, name));
+      shot.objects = shot.objects.filter((o) => o !== existing);
+      return;
+    }
+    const camera = shot.cameraStart;
+    let object = existing;
+    if (!object) {
+      const definition = allDefinitions(draft).get(name);
+      if (!definition) throw new Error(`${noObject(shot, name)}\nFind a type with: geoprevis types <words>`);
+      if (!options.at) throw new Error("--at forward,right,up is necessary for a new object");
+      const start = { ...relative(camera, options.at, height), yaw: camera.heading };
+      object = addObject(shot, definition, start);
+    } else if (options.at !== undefined) {
+      object.start = { ...object.start, ...relative(camera, options.at, height) };
+    }
+    if (options.label !== undefined) object.label = options.label;
+    moveObject(object, shot, options, height);
+  });
+  return answer(project, shotId, options);
+}
+
+const noObject = (shot: Shot, name: string): string =>
+  `"${name}" is not a type and not an object of ${shot.id}. Objects: ${shot.objects.map((o) => o.id).join(", ") || "none"}`;
+
+function moveObject(object: PlacedObject, shot: Shot, options: Options, height: Resolver): void {
+  const { motion, to, speed, direction } = options;
+  if (motion !== undefined) {
+    if (motion !== "steady" && motion !== "fall" && motion !== "arc")
+      throw new Error("--motion must be steady, fall or arc");
+    object.motion = motion;
+  }
+  if ((speed === undefined) !== (direction === undefined))
+    throw new Error("Use --speed and --direction together");
+  if (speed !== undefined && to !== undefined) throw new Error("Use --to, or --speed with --direction");
+  const { start } = object;
+  let end: GeoPoint | undefined;
+  if (to === "none") {
+    delete object.end;
+    object.motion = "steady";
+  } else if (to !== undefined) {
+    end = relative(shot.cameraStart, to, height);
+  } else if (speed !== undefined && direction !== undefined) {
+    const meters = parseSpeed(speed) * shot.clipSeconds;
+    const { lat, lon, heightM } = start;
+    end = moveToward({ lat, lon, heightM }, parseDirection(direction, shot.cameraStart), meters);
+    // An object that starts on a surface stays on it.
+    if (options.at && parseRelativePoint(options.at).up.surface)
+      end.heightM = height(end, parseRelativePoint(options.at).up, 0);
+  } else if (object.motion === "fall" && !object.end) {
+    end = { ...start, heightM: height(start, { surface: true, meters: 0 }, 0) };
+  }
+  if (object.motion === "arc" && !end && !object.end) throw new Error("An arc needs --to");
+  const facing = options.facing === undefined ? undefined : parseDirection(options.facing, shot.cameraStart);
+  if (end) {
+    const { lat, lon, heightM } = end;
+    const yaw = facing ?? directionOr(start, end, start.yaw);
+    object.end = { lat, lon, heightM, yaw };
+    object.start = { ...start, yaw } satisfies Placement;
+  } else if (facing !== undefined) {
+    object.start = { ...start, yaw: facing };
+    if (object.end) object.end.yaw = facing;
+  }
+}

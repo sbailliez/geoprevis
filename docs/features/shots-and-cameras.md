@@ -58,7 +58,7 @@ The panel on the picture shows the speed of the camera. It adds ⚠ above 80 mph
 
 ## Save and Undo
 
-The editor saves each change after less than a second. The word next to the project name shows the state.
+The editor saves each change after less than a second. The word next to the project name shows the state. If [an agent](agents.md) or a different program changes the project, the editor shows that change after approximately 1 second.
 
 **Undo** is ⌘Z or Ctrl+Z, and **Redo** is ⇧⌘Z or Ctrl+Shift+Z. They take back up to 100 changes of the project since the page opened. They do not take back a move of the camera that you did not save.
 

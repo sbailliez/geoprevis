@@ -29,12 +29,12 @@ export async function exportShots(
   server: ServerStatus,
   onProgress: (text: string) => void,
   signal: AbortSignal,
-): Promise<{ files: number; problems: string[] }> {
+): Promise<{ files: string[]; problems: string[] }> {
   const { project } = state;
   const definitions = allDefinitions(project);
   const withCity = server.exportCityImage;
   const problems: string[] = [];
-  let files = 0;
+  const files: string[] = [];
   const put = async (name: string, body: Blob): Promise<void> => {
     const response = await fetch(`/api/export/${name}`, {
       method: "PUT",
@@ -46,7 +46,7 @@ export async function exportShots(
       const { error } = (await response.json()) as { error?: string };
       throw new Error(error ?? `Error ${response.status}`);
     }
-    files += 1;
+    files.push(name);
   };
 
   // A flight to the selected shot continues, because stop() would leave the camera in the middle.

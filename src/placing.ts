@@ -1,3 +1,4 @@
+import { addObject } from "./core/addObject.ts";
 import { toRadians } from "./core/angles.ts";
 import { allDefinitions } from "./core/catalog.ts";
 import { type GeoPoint, moveBy } from "./core/geo.ts";
@@ -28,18 +29,9 @@ export function placeObject(state: AppState, picked: GeoPoint | null): void {
     };
   }
   const start = { lat: point.lat, lon: point.lon, heightM: point.heightM, yaw: view.heading };
-  let number = 1;
-  while (shot.objects.some((o) => o.id === `${definition.id}-${number}`)) number += 1;
-  const id = `${definition.id}-${number}`;
+  let objectId = "";
   state.editShot((s) => {
-    s.objects.push({
-      id,
-      label: number === 1 ? definition.name : `${definition.name} ${number}`,
-      definitionId: definition.id,
-      sizeM: definition.sizeM,
-      start,
-      motion: "steady",
-    });
+    objectId = addObject(s, definition, start).id;
   });
-  state.select({ placing: undefined, objectId: id, slot: "start" });
+  state.select({ placing: undefined, objectId, slot: "start" });
 }

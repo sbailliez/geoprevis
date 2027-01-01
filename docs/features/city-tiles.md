@@ -11,7 +11,7 @@ The city is a 3D tileset. geoprevis can use the Google tiles or a tileset on you
 Use an API key or your `gcloud` login. [Installation](../installation.md#give-access-to-the-city) gives the commands.
 
 - **The credential stays on the server.** The page asks the local server for each tile, and the server adds the credential.
-- **Google bills root requests.** Each load of the page sends one root request. The tiles below it are part of that session.
+- **Google bills root requests.** Each load of the page sends one root request. [A command that uses the city](../reference/cli.md#commands-for-scripts-and-agents) also sends one. The tiles below it are part of that session.
 - **The browser keeps the tiles.** In the first 2 hours of a Google session, a reload takes the tiles from the cache of the browser.
 - **The page keeps the tiles in memory.** It can use up to 3 GB. If you go back to an earlier place, the tiles are usually still there.
 

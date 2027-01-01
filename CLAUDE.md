@@ -3,6 +3,7 @@
 - `src/core` has no Cesium and no DOM. The server and the page both use it.
 - `src/scene` is the only folder that imports Cesium. `src/ui` makes the panels. `server` reads and writes the project.
 - All saved changes go through `AppState.edit`. It changes a copy, then replaces the project.
+- The commands for agents are in `server/agentCommands.ts`. When you change one, also change `.agents/skills/geoprevis/SKILL.md` and `docs/reference/cli.md`.
 - Units are meters, seconds and degrees. Feet and mph are for display only.
 - `heightM` is above the WGS84 ellipsoid, not above sea level. Use `seaLevelM` to convert.
 - Object axes: x = right, y = front, z = up. The origin is the ground point below the object. Yaw is a compass direction.

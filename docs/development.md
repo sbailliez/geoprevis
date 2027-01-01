@@ -29,9 +29,10 @@ The browser tests use the Chrome of your computer. No test sends a request to Go
 | `src/ui`                                      | The panel and the overlay                           |
 | `server`                                      | Command line, server and storage                    |
 | `tests/unit`, `tests/server`, `tests/browser` | The tests                                           |
+| `.agents/skills`                              | The skill for agents. `.claude/skills` has a link to it |
 | `scripts`                                     | The timing tool, and the tools for the documentation      |
 
-`CLAUDE.md` contains the rules of the code. Read it before a change. Node runs the TypeScript files directly, so use only syntax that Node can erase: no `enum` and no parameter properties.
+`CLAUDE.md` contains the rules of the code, and `AGENTS.md` is a link to it. Read it before a change. Node runs the TypeScript files directly, so use only syntax that Node can erase: no `enum` and no parameter properties.
 
 ## Documentation
 

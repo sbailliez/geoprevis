@@ -1,5 +1,5 @@
 import { clamp } from "./core/angles.ts";
-import { cameraAt } from "./core/camera.ts";
+import { cameraAt, sameView } from "./core/camera.ts";
 import type { CameraKey, PlacedObject, Project, Shot } from "./core/model.ts";
 
 export type Slot = "start" | "end";
@@ -115,12 +115,26 @@ export class AppState {
     this.travel(next);
   }
 
-  private travel(project: Project): void {
+  /** Shows a project that another program saved. Undo takes its change back. */
+  load(project: Project): void {
+    const previous = this.shot;
+    const objectIds = new Set(previous?.objects.map((o) => o.id));
+    this.past = [...this.past, this.project].slice(-UNDO_STEPS);
+    this.future = [];
+    this.travel(project, false);
+    const { shot } = this;
+    if (!shot || shot.id !== previous?.id) return;
+    if (!sameView(shot.cameraStart, previous.cameraStart)) this.selectShot(shot.id);
+    const added = shot.objects.find((o) => !objectIds.has(o.id));
+    if (added) this.select({ objectId: added.id });
+  }
+
+  private travel(project: Project, save = true): void {
     this.stop();
     this.lastEdit = Number.NEGATIVE_INFINITY;
     const before = new Map(this.project.shots.map((s) => [s.id, JSON.stringify(s)]));
     const changed = project.shots.find((s) => before.get(s.id) !== JSON.stringify(s));
-    this.replace(project);
+    this.replace(project, save);
     // Show the shot that changes. The current shot or object can be absent in this project.
     const next = changed?.id ?? this.shot?.id ?? project.shots[0]?.id;
     if (next && next !== this.shotId) this.selectShot(next);
@@ -128,10 +142,10 @@ export class AppState {
     if (!this.object) this.objectId = this.shot?.objects[0]?.id;
   }
 
-  private replace(project: Project): void {
+  private replace(project: Project, save = true): void {
     this.project = project;
     this.version += 1;
-    for (const listener of this.projectListeners) listener(project);
+    if (save) for (const listener of this.projectListeners) listener(project);
     this.notify();
   }
 
