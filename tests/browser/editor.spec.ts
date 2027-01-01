@@ -10,8 +10,9 @@ import { GoogleTiles } from "../../server/googleTiles.ts";
 import { PlaceSearch } from "../../server/placeSearch.ts";
 import { ProjectStore } from "../../server/projectStore.ts";
 import { addObject } from "../../src/core/addObject.ts";
+import { projectPoint } from "../../src/core/camera.ts";
 import { allDefinitions } from "../../src/core/catalog.ts";
-import { moveBy, seaLevelM } from "../../src/core/geo.ts";
+import { moveBy, seaLevelM, toEarthCentered } from "../../src/core/geo.ts";
 import { emptyProject, type Project } from "../../src/core/model.ts";
 import { CITY, writeCity } from "../fixtures/city.ts";
 
@@ -442,6 +443,40 @@ test("moves the end of a movement with a drag of its weak copy", async ({ editor
   await expect(editor.locator(".editor")).toContainText("Position at B");
   await expect.poll(async () => (await ends())?.end?.lon).toBeLessThan((first?.end?.lon ?? 0) - 0.00005);
   expect((await ends())?.start).toEqual(first?.start);
+});
+
+test("takes a small object far away, but not an object behind a building", async ({ editor, store }) => {
+  const { project, revision } = await store.read();
+  const next = structuredClone(project);
+  const [shot] = next.shots;
+  const person = allDefinitions(next).get("human");
+  if (!shot || !person) throw new Error("no shot or no type");
+  const put = (north: number, east: number) =>
+    addObject(shot, person, { ...moveBy(CITY, north, east), heightM: CITY.heightM, yaw: 0 }).start;
+  const visible = put(300, 60);
+  const hidden = put(300, 0);
+  await store.write(next, revision);
+  await expect(editor.locator(".objects li")).toHaveCount(2);
+  const { at } = await canvasPoints(editor);
+  const spot = (place: typeof visible, aside: number) => {
+    const point = projectPoint(camera, toEarthCentered({ ...place, heightM: place.heightM + 1 }));
+    const { x, y } = at(point?.x ?? 0, point?.y ?? 0);
+    return { x: x + aside, y };
+  };
+  for (const aside of [2, -2]) {
+    const { x, y } = spot(visible, aside);
+    await editor.mouse.move(x + 60, y);
+    await expect.poll(() => cursor(editor)).toBe("");
+    await editor.mouse.move(x, y);
+    await expect.poll(() => cursor(editor), `${aside} px`).toBe("grab");
+  }
+  const { x, y } = spot(hidden, 0);
+  await editor.mouse.move(x, y);
+  await expect.poll(() => cursor(editor)).toBe("");
+  await editor.mouse.down();
+  await editor.mouse.move(x + 100, y, { steps: 5 });
+  await editor.mouse.up();
+  await expect(editor.locator(".readout")).toContainText("heading 25.0°");
 });
 
 test("finds a place and moves only the camera on the screen", async ({ editor, store, service }) => {

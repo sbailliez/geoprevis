@@ -14,11 +14,24 @@ export interface Place {
   lon: number;
 }
 
-/** Reads "40.7061, -73.9969". The result is null when the text is not a pair of numbers. */
+const NUMBER = String.raw`([+-]?\d+(?:\.\d+)?)\s*°?\s*`;
+const COMMA_PAIR = new RegExp(`^${NUMBER}([NS]?)\\s*,\\s*${NUMBER}([EW]?)$`, "i");
+/** Without a comma, "10 5" can be an address. Each number then has a decimal point or a letter. */
+const SPACE_PAIR = new RegExp(`^${NUMBER}([NS]?)\\s+${NUMBER}([EW]?)$`, "i");
+
+/**
+ * Reads "40.7061, -73.9969", "40.7061 -73.9969" or "40.7061° N, 73.9969° W". The result is null when the text is not
+ * a pair of numbers.
+ */
 export function parseCoordinates(text: string): Pick<GeoPoint, "lat" | "lon"> | null {
-  const match = /^\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*$/.exec(text);
-  if (!match) return null;
-  const [lat, lon] = [Number(match[1]), Number(match[2])];
+  const found = COMMA_PAIR.exec(text.trim()) ?? SPACE_PAIR.exec(text.trim());
+  if (!found) return null;
+  const [, first = "", ns = "", second = "", ew = ""] = found;
+  const clear = (number: string, letter: string): boolean => number.includes(".") || letter !== "";
+  if (!text.includes(",") && !(clear(first, ns) && clear(second, ew))) return null;
+  const read = (number: string, letter: string): number =>
+    letter ? Math.abs(Number(number)) * (/[SW]/i.test(letter) ? -1 : 1) : Number(number);
+  const [lat, lon] = [read(first, ns), read(second, ew)];
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180)
     throw new Error("The latitude is from -90 to 90, and the longitude is from -180 to 180");
   return { lat, lon };

@@ -12,7 +12,7 @@ import {
   parseProject,
   type Shot,
 } from "../src/core/model.ts";
-import { MAX_PLACE_TEXT, PLACE_CREDIT } from "../src/core/places.ts";
+import { MAX_PLACE_TEXT, PLACE_CREDIT, parseCoordinates } from "../src/core/places.ts";
 import {
   directionOr,
   fromCamera,
@@ -68,6 +68,11 @@ type Options = {
 
 /** Node reads "--pitch -10" as 2 options. This function makes "--pitch=-10" from it. */
 export function joinNegativeValues(args: string[]): string[] {
+  // The text of a place can start with a negative latitude.
+  if (args[0] === "place") {
+    const isOption = (arg: string): boolean => /^-(?:-.|[a-z])/i.test(arg);
+    return [...args.filter(isOption), "--", ...args.filter((arg) => !isOption(arg) && arg !== "--")];
+  }
   const joined: string[] = [];
   for (const arg of args) {
     const before = joined.at(-1);
@@ -92,6 +97,13 @@ function numberOf(options: Options, name: keyof Options & string): number | unde
 export async function findPlace(words: string, options: Options): Promise<string> {
   if (!words.trim() || words.length > MAX_PLACE_TEXT)
     throw new Error(`Write a text of 1 to ${MAX_PLACE_TEXT} characters: geoprevis place <text>`);
+  const point = parseCoordinates(words);
+  if (point) {
+    const { lat, lon } = point;
+    return options.json
+      ? json({ places: [{ name: `${lat}, ${lon}`, kind: "coordinates", lat, lon }] })
+      : `${lat},${lon}`;
+  }
   const places = await new PlaceSearch((await loadConfig()).searchUrl).search(words);
   if (options.json) return json({ credit: PLACE_CREDIT, places });
   if (!places.length) return "No place has this name or address";

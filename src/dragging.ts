@@ -7,7 +7,10 @@ import type { AppState, Slot } from "./state.ts";
 
 /** A smaller move of the pointer is a click. */
 const CLICK_PX = 4;
-/** An object that is nearer to the surface than this stands on it. Far away, the city has less detail. */
+/**
+ * An object that is nearer to the surface than this follows it. Far away, the city has less detail, so an object on
+ * the surface can seem to be above or below it. The object keeps that distance, so a small raise also stays.
+ */
 const STANDS_M = 1;
 const STANDS_PART = 0.02;
 const SAME_PLACE_M = 0.01;
@@ -45,8 +48,8 @@ interface Grip {
   offsetX: number;
   offsetY: number;
   limitM: number;
-  /** The object follows the surface of the city. */
-  follows: boolean;
+  /** The object follows the surface of the city at this height above it. null = it keeps its height. */
+  raiseM: number | null;
   /** From the surface behind or before the base to the base, when the base is not visible. */
   gap: { northM: number; eastM: number } | undefined;
 }
@@ -57,6 +60,8 @@ export class ObjectDrag {
   blocked = false;
   private press: { x: number; y: number } | undefined;
   private grip: Grip | undefined;
+  /** Shift changed the height in this drag. The object then keeps it. */
+  private lifted = false;
   private readonly state: AppState;
   private readonly scene: DragScene;
 
@@ -119,6 +124,7 @@ export class ObjectDrag {
   private reset(): void {
     this.press = undefined;
     this.grip = undefined;
+    this.lifted = false;
     this.blocked = false;
   }
 
@@ -155,6 +161,7 @@ export class ObjectDrag {
     const startRay = scene.rayAt(x, y);
     if (!object || !base || !startRay) return undefined;
     const { definition } = definitionFor(object, allDefinitions(state.project));
+    this.lifted ||= lift;
     const grip: Grip = {
       lift,
       from,
@@ -162,23 +169,23 @@ export class ObjectDrag {
       offsetX: x - base.x,
       offsetY: y - base.y,
       limitM: reachM(view, from),
-      follows: !lift && definition.placement !== "air" && this.stands(from),
+      raiseM: this.lifted || definition.placement === "air" ? null : this.raise(from),
       gap: undefined,
     };
-    const surface = grip.follows && this.ground(base.x, base.y);
+    const surface = grip.raiseM !== null && this.ground(base.x, base.y);
     if (surface && levelDistanceM(surface, from) > SAME_PLACE_M) grip.gap = levelStep(surface, from);
     return grip;
   }
 
   private placeAt(grip: Grip, x: number, y: number): Placement | null {
     const { view } = this.state;
-    const { from, gap } = grip;
+    const { from, gap, raiseM } = grip;
     if (grip.lift) {
       const ray = this.scene.rayAt(x, y);
       return ray && { ...from, heightM: from.heightM + riseM(view, from, grip.startRay, ray) };
     }
     const [baseX, baseY] = [x - grip.offsetX, y - grip.offsetY];
-    if (!grip.follows) {
+    if (raiseM === null) {
       const ray = this.scene.rayAt(baseX, baseY);
       return ray && slide(view, from, ray, grip.limitM);
     }
@@ -188,7 +195,7 @@ export class ObjectDrag {
       const beside = moveBy(point, gap.northM, gap.eastM);
       point = this.below({ ...beside, heightM: point.heightM + HEADROOM_M }) ?? beside;
     }
-    return { ...from, lat: point.lat, lon: point.lon, heightM: point.heightM };
+    return { ...from, lat: point.lat, lon: point.lon, heightM: point.heightM + raiseM };
   }
 
   private below(point: GeoPoint): GeoPoint | null {
@@ -196,10 +203,15 @@ export class ObjectDrag {
     return this.scene.cityAlong(point, [-x, -y, -z]);
   }
 
-  private stands(place: Placement): boolean {
+  /** The height of an object above the surface that it follows, or null when it is in the air. */
+  private raise(place: Placement): number | null {
     const near = Math.max(STANDS_M, STANDS_PART * distanceM(this.state.view, place));
-    const surface = this.below({ ...place, heightM: place.heightM + near });
-    return surface !== null && place.heightM - surface.heightM <= near;
+    // From a low start, the surface is not the top of a bridge. With less detail, the city can be higher.
+    for (const start of [STANDS_M, near]) {
+      const surface = this.below({ ...place, heightM: place.heightM + start });
+      if (surface && place.heightM - surface.heightM <= near) return place.heightM - surface.heightM;
+    }
+    return null;
   }
 
   /** The surface at a position on the page. At a wall, it is the surface at the foot of the wall. */

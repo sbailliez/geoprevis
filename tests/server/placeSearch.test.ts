@@ -134,6 +134,15 @@ describe("the command and the configuration", () => {
     expect(requests.map((req) => req.url)).toEqual(Array(2).fill("/api?q=Brooklyn+Bridge&limit=5"));
   });
 
+  it("answers coordinates without a request, also when the first one is negative", async () => {
+    for (const args of [["40.7061, -73.9969"], ["40.7061", "-73.9969"], ["40.7061° N, 73.9969° W"]])
+      expect((await place({ searchUrl: url }, ...args)).stdout, args.join(" ")).toBe("40.7061,-73.9969\n");
+    for (const args of [["-33.86,151.21"], ["-33.86", "151.21"], ["--json", "-33.86, 151.21"]])
+      expect((await place({ searchUrl: false }, ...args)).stdout, args.join(" ")).toContain("-33.86");
+    await expect(place({ searchUrl: url }, "95, 10")).rejects.toThrow("latitude");
+    expect(requests).toEqual([]);
+  });
+
   it("gives an error when the search is off or has no text", async () => {
     await expect(place({ searchUrl: false }, "Brooklyn Bridge")).rejects.toThrow("searchUrl");
     await expect(place({ searchUrl: url })).rejects.toThrow("place <text>");

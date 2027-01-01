@@ -32,7 +32,7 @@ Click an object to select it. Drag it to move it.
 | **Esc** during a drag | The object goes back |
 | Drag the city | The camera turns |
 
-- An object from the types for the air, such as an airplane, always keeps its height. All other objects follow the surface if they stand on it. To put a raised object on the city again, press **Put on surface**.
+- An object from the types for the air, such as an airplane, always keeps its height. All other objects follow the surface if they stand on it, or are less than 1 m or 2 % of their distance above it. They keep that small height above the surface. After **Shift**, an object keeps its height until the end of the drag. To put a raised object on the city again, press **Put on surface**.
 - If the object moves from A to B, the picture shows a weak copy at each end. Drag a copy to move that end. Between A and B, a click selects the object, but a drag turns the camera.
 - The object stays at its last place when the pointer is above the horizon or on a part of the city that is not loaded. The pointer then shows that the place is not possible.
 - One drag goes to a maximum of 500 m from the camera, or to 2 times the distance of the object if that is more.

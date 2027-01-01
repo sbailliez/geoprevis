@@ -44,7 +44,7 @@ async function start(): Promise<void> {
 
   const stage = element("stage");
   const scene = new Scene(stage, element("frame"), state);
-  const places = placePanel(state, (points) => scene.surfaceHeights(points), status.searchHost);
+  const places = placePanel(state, scene, status.searchHost);
   const updateSidebar = buildSidebar(element("sidebar"), state, saver, places, (place) =>
     scene.surfaceHeight(place),
   );

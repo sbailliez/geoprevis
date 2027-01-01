@@ -219,6 +219,41 @@ describe("a drag of an object", () => {
     expect(distanceM(object().start, lifted)).toBeLessThan(0.01);
   });
 
+  it("keeps a small raise of an object far away, and follows the surface with it", () => {
+    for (const [far, raise] of [
+      [60, 1],
+      [150, 2],
+      [200, 3],
+    ] as const) {
+      setUp("sedan", north(far, GROUND_M + raise));
+      const from = page(object().start);
+      drag.start(from.x, from.y);
+      drag.move(from.x + 60, from.y, false);
+      expect(object().start.heightM, `${far} m`).toBeCloseTo(GROUND_M + raise, 3);
+      // Only an object that follows the surface has no place over a hole.
+      scene.hole = true;
+      drag.move(from.x + 90, from.y, false);
+      expect(drag.blocked, `${far} m`).toBe(true);
+      drag.cancel();
+    }
+  });
+
+  it("does not follow the surface when Shift ends before the button", () => {
+    setUp("sedan", north(60));
+    const from = page(object().start);
+    const up = page(north(60, GROUND_M + 1));
+    drag.start(from.x, from.y);
+    drag.move(up.x, up.y, true);
+    const { heightM } = object().start;
+    expect(heightM).toBeGreaterThan(GROUND_M + 0.7);
+    drag.move(up.x, up.y, false);
+    drag.move(up.x + 80, up.y, false);
+    scene.hole = true;
+    drag.move(up.x + 100, up.y, false);
+    expect(drag.blocked).toBe(false);
+    expect(object().start.heightM).toBe(heightM);
+  });
+
   it("moves the end of a new movement, and then the end that you take", () => {
     setUp("sedan", north(60), north(60));
     const from = page(north(60));

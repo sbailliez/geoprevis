@@ -1,16 +1,11 @@
 import { MAX_PLACE_TEXT, PLACE_CREDIT, type Place, parseCoordinates } from "../core/places.ts";
-import { findPlaces, goToPlace } from "../places.ts";
-import type { Scene } from "../scene/scene.ts";
+import { findPlaces, goToPlace, type PlaceCity } from "../places.ts";
 import type { AppState } from "../state.ts";
 import { button, h } from "./dom.ts";
 import type { Page } from "./sidebar.ts";
 
 /** A field that finds a place and moves the camera to it. `host` is the server that gets the text, if there is one. */
-export function placePanel(
-  state: AppState,
-  surfaceHeights: Scene["surfaceHeights"],
-  host: string | null,
-): Page {
+export function placePanel(state: AppState, city: PlaceCity, host: string | null): Page {
   const field = h("input", {
     type: "search",
     maxLength: MAX_PLACE_TEXT,
@@ -52,7 +47,7 @@ export function placePanel(
   const go = async (place: Pick<Place, "lat" | "lon">): Promise<void> => {
     message.hidden = false;
     message.textContent = "The city at this place loads…";
-    await goToPlace(state, surfaceHeights, place);
+    await goToPlace(state, city, place);
     message.textContent = "";
     message.hidden = true;
   };

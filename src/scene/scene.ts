@@ -43,6 +43,18 @@ interface RayPicker {
   pickFromRay(ray: Ray, ignored: unknown[]): { position?: Cartesian3 } | undefined;
 }
 
+interface RectanglePicker {
+  _picking: {
+    pick(
+      scene: unknown,
+      at: Cartesian2,
+      width: number,
+      height: number,
+      limit: number,
+    ): { primitive?: unknown; id?: unknown }[];
+  };
+}
+
 export interface TileStatus {
   ready: boolean;
   pending: number;
@@ -59,6 +71,7 @@ export class Scene {
   private capturing = false;
   private readonly objects: ObjectRenderer;
   private tileset: Cesium3DTileset | undefined;
+  private opening: Promise<void> | undefined;
   private drawnVersion = -1;
   private surface: { key: string; height: number | undefined } | undefined;
 
@@ -104,7 +117,18 @@ export class Scene {
     this.fitFrame();
   }
 
-  async loadTiles(url: string): Promise<void> {
+  loadTiles(url: string): Promise<void> {
+    this.opening = this.openTiles(url);
+    return this.opening;
+  }
+
+  /** Waits for the first answer of the city. The result is false when the page has no city. */
+  async opened(): Promise<boolean> {
+    await this.opening;
+    return this.hasCity;
+  }
+
+  private async openTiles(url: string): Promise<void> {
     try {
       const tileset = await Cesium3DTileset.fromUrl(url, {
         showCreditsOnScreen: true,
@@ -200,13 +224,23 @@ export class Scene {
       return isNear(view, center, Math.hypot(length, width, height) / 2, ray);
     });
     if (!near) return null;
-    // A path or a label can be before the object.
-    for (const found of this.viewer.scene.drillPick(this.onCanvas(clientX, clientY), 4, PICK_PX, PICK_PX)) {
-      if (found.id instanceof Entity) continue;
+    const at = this.onCanvas(clientX, clientY);
+    const { scene } = this.viewer;
+    const hitOf = (found: { primitive?: unknown }): ObjectHit | null => {
       const [, objectId, role] = this.objects.keyOf(found.primitive)?.split("/") ?? [];
       return objectId && role ? { objectId, role: role as Role } : null;
+    };
+    // All that is visible in the rectangle, from its center to its edge. The public functions of Cesium give only
+    // the center, or also the objects behind the city.
+    const visible = (scene as unknown as RectanglePicker)._picking.pick(scene, at, PICK_PX, PICK_PX, 50);
+    for (const found of visible) {
+      const hit = hitOf(found);
+      if (hit) return hit;
     }
-    return null;
+    // A label can cover the object. At one pixel, the city still hides what is behind it.
+    if (!visible.some((found) => found.id instanceof Entity)) return null;
+    const first = scene.drillPick(at, 4, 1, 1).find((found) => !(found.id instanceof Entity));
+    return first ? hitOf(first) : null;
   }
 
   rayAt(clientX: number, clientY: number): Vec3 | null {
