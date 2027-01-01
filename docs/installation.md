@@ -6,7 +6,7 @@ title: "Installation"
 
 ## What You Need
 
-- **Node 24 or later.** Node runs the TypeScript files directly.
+- **Node 26 or later.** Node runs the TypeScript files directly.
 - **A browser with WebGL 2.** The tests use Chrome.
 - **A source for a real city.** Use [Google Photorealistic 3D Tiles](features/city-tiles.md) or [the open city](features/open-city.md), which needs no account. The sample project has its own fictional city.
 

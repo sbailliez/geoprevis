@@ -5,7 +5,7 @@
   "description": "Frame storyboard shots in a real 3D city and place objects at true scale",
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "bin": {
     "geoprevis": "server/cli.ts"
@@ -34,7 +34,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   },

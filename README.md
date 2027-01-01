@@ -159,7 +159,7 @@ The pictures show a small fictional city, except the picture of the open city. W
 
 ## Install & Quickstart
 
-**Node 24 or later** is necessary.
+**Node 26 or later** is necessary.
 
 ```sh
 git clone https://github.com/sbailliez/geoprevis.git
