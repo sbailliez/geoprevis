@@ -50,16 +50,20 @@ An image model guesses the camera, the scale and the distance. geoprevis gives i
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="2">
-      <img src="docs/assets/result.webp" alt="The generated clip: the helicopter flies to the right while the camera moves forward" width="100%" /><br />
-      <sub><b>The clip from Veo 3.1</b> &mdash; it moves from the first frame to the last frame in 4 seconds.</sub>
+    <td align="center" width="50%">
+      <img src="docs/assets/result-veo.webp" alt="Clip from Veo: the helicopter flies to the right while the camera moves forward" width="100%" /><br />
+      <sub><b>The clip from Veo 3.1</b> &mdash; from the first frame to the last frame in 4 seconds.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/result-omni.webp" alt="Clip from Omni: the same movement with a slower start" width="100%" /><br />
+      <sub><b>The clip from Gemini Omni Flash</b> &mdash; the same two frames and the same prompt.</sub>
     </td>
   </tr>
 </table>
 
 1. **geoprevis** exports the two guides and their numbers.
 2. **Nano Banana** changes each guide into a realistic frame, with your photos for the look.
-3. **Veo** makes the clip between the first and the last frame.
+3. **Veo** or **Gemini Omni Flash** makes the clip between the first and the last frame.
 
 | Benefit | Why |
 | :--- | :--- |
@@ -79,7 +83,7 @@ The yellow helicopter is an AW139, 16.65 m long, 107 m from the camera. Its cent
 the left and 50 % from the top, and it fills 14 % of the width.
 ```
 
-[The full example](docs/features/reference-frames.md) has each prompt, the code for both models and a comparison with the guide. Google does not permit its own city tiles as input for a model: that page tells you what to send.
+[The full example](docs/features/reference-frames.md) has each prompt, the code for each model and a comparison with the guide. Google does not permit its own city tiles as input for a model: that page tells you what to send.
 
 ## Screenshots
 

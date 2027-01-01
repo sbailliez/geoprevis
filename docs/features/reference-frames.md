@@ -37,11 +37,14 @@ This is shot `1A` of the demo project. The city is fictional. The lens is 24 mm 
 | **geoprevis** | ![Guide A: the helicopter is right of the center, at 107 m](../assets/frame-a.jpg) | ![Guide B: the helicopter is farther to the right and the camera is higher](../assets/frame-b.jpg) |
 | **Nano Banana 3** | ![The same view as a realistic picture with brick and glass buildings](../assets/result-a.jpg) | ![The same buildings and light from the second camera](../assets/result-b.jpg) |
 
-Veo 3.1 made this clip from the two realistic frames. You can also open [the video file](../assets/result.mp4).
+Two models made a clip from the same two realistic frames and the same prompt:
 
-![The generated clip: the helicopter flies to the right while the camera moves forward](../assets/result.webp)
+| Veo 3.1 | Gemini Omni Flash |
+| :---: | :---: |
+| ![Clip from Veo: the helicopter flies to the right while the camera moves forward](../assets/result-veo.webp) | ![Clip from Omni: the same movement with a slower start](../assets/result-omni.webp) |
+| [Video file](../assets/result-veo.mp4), no sound | [Video file](../assets/result-omni.mp4), with sound |
 
-These are the results of one attempt for each image and for the clip, with the prompts on this page. Different attempts give different results.
+These are the results of one attempt for each image and each clip, with the prompts on this page. Different attempts give different results.
 
 The export also gives the numbers. This is a part of [the data file](../assets/example-shot.json):
 
@@ -169,6 +172,48 @@ if (!video) throw new Error(JSON.stringify(operation.error ?? operation.response
 await writeFile("frames/1A.mp4", Buffer.from(video, "base64"));
 ```
 
+### Or Make the Clip With Gemini Omni Flash
+
+Omni uses the same frames and the same prompt. It adds sound. Save this program as `omni.ts`:
+
+```ts
+import { readFile, writeFile } from "node:fs/promises";
+import { GoogleGenAI } from "@google/genai";
+
+const project = process.env.GOOGLE_CLOUD_PROJECT;
+const ai = new GoogleGenAI({ vertexai: true, project, location: "global" });
+const image = async (path: string) => ({
+  type: "image" as const,
+  mime_type: "image/jpeg" as const,
+  data: await readFile(path, "base64"),
+});
+
+const result = await ai.interactions.create({
+  model: "gemini-omni-1.2-flash",
+  store: false,
+  input: [
+    { type: "text", text: await readFile("prompts/1A_video.txt", "utf8") },
+    await image("frames/1A_start.jpg"), // The first image is the first frame.
+    await image("frames/1A_end.jpg"),
+  ],
+  response_format: {
+    type: "video",
+    delivery: "inline",
+    aspect_ratio: "16:9",
+    resolution: "720p",
+    duration: "4s",
+  },
+  generation_config: { video_config: { task: "image_to_video" } },
+});
+const video = result.output_video?.data;
+if (!video) throw new Error(JSON.stringify(result));
+await writeFile("frames/1A_omni.mp4", Buffer.from(video, "base64"));
+```
+
+```sh
+GOOGLE_CLOUD_PROJECT=your-project-id node omni.ts
+```
+
 ### Step 4: Compare
 
 Put the result on the guide in an image editor. Look at the horizon, the corners of the buildings and the size of the helicopter. If one of them is different, change the prompt and make that frame again.
@@ -179,6 +224,18 @@ In this example, the outlines of the buildings agree with the guide. This is the
 | --- | --- | --- |
 | First | 65.3 from the left, 49.4 from the top | 65.2 from the left, 49.4 from the top |
 | Last | 85.1 from the left, 45.7 from the top | 85.2 from the left, 45.9 from the top |
+
+The clips agree less with the plan between the two frames. This is the horizontal position of the helicopter, in percent from the left. geoprevis moves it at a constant speed:
+
+| Time | geoprevis | Veo 3.1 | Gemini Omni Flash |
+| --- | --- | --- | --- |
+| 0 s | 65.1 | 65.2 | 65.2 |
+| 1 s | 70.2 | 71.5 | 67.7 |
+| 2 s | 75.2 | 77.5 | 71.8 |
+| 3 s | 80.2 | 82.4 | 77.7 |
+| 4 s | 84.9 | 86.4 | 85.1 |
+
+In this attempt, Veo has the more constant speed and goes a little too far. Omni starts slowly, then accelerates, and stops at the correct position.
 
 Some details are different. The far shore has more buildings than the guide, and the roofs have new equipment.
 
@@ -207,7 +264,7 @@ Model names change frequently. Read the page of Google before you start.
 | --- | --- | --- |
 | [Nano Banana 3](https://ai.google.dev/gemini-api/docs/image-generation) | `gemini-nano-banana-3` | Google Cloud, or the Gemini API |
 | [Veo 3.1](https://cloud.google.com/vertex-ai/generative-ai/docs/models/veo/3-1-generate) | `veo-3.1-generate-001` | Google Cloud. The Gemini API does not offer it |
-| [Gemini Omni Flash](https://ai.google.dev/gemini-api/docs/video) | `gemini-omni-1.2-flash` | Gemini API. It also accepts a first and a last frame, from 3 to 10 seconds |
+| [Gemini Omni Flash](https://ai.google.dev/gemini-api/docs/video) | `gemini-omni-1.2-flash` | Google Cloud, or the Gemini API. With a first and a last frame, the length is from 3 to 10 seconds |
 
 The examples use the package `@google/genai`. geoprevis does not call these models itself, and it does not need a key for them. Google bills each image and each clip to your account.
 
