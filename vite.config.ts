@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
+import { SOURCE_FILE, sourceHash } from "./server/pageBuild.ts";
 
 /**
  * Repairs a fault of Cesium with the Google tiles. A tile replaces its parent only when each piece below it is
@@ -35,8 +36,22 @@ function repairEmptyTiles(): Plugin {
   };
 }
 
+/** Writes the hash of the source in the built page, so that the server finds an old page. */
+function markSource(): Plugin {
+  let source = "";
+  return {
+    name: "mark-source",
+    buildStart() {
+      source = sourceHash();
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: SOURCE_FILE, source });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [repairEmptyTiles()],
+  plugins: [repairEmptyTiles(), markSource()],
   define: { CESIUM_BASE_URL: JSON.stringify("/cesium/") },
   build: { target: "es2024", chunkSizeWarningLimit: 6000 },
   test: { include: ["tests/unit/**/*.test.ts", "tests/server/**/*.test.ts"] },

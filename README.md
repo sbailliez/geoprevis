@@ -155,12 +155,14 @@ The pictures show a small fictional city. With Google tiles, you work in the rea
 git clone https://github.com/sbailliez/geoprevis.git
 cd geoprevis
 npm ci
-npm run build
+npm run geoprevis -- sample
 ```
+
+The last command opens the editor with 3 shots in a small fictional city. **No account is necessary.** Press **Play**, and hold the mouse on the name of the shot to read what you can try.
 
 ### Give Access to the City
 
-The city comes from Google Photorealistic 3D Tiles. Use an API key or your `gcloud` login:
+The real city comes from Google Photorealistic 3D Tiles. Use an API key or your `gcloud` login:
 
 ```sh
 export GEOPREVIS_GOOGLE_API_KEY=your-key
@@ -171,7 +173,7 @@ export GEOPREVIS_GOOGLE_PROJECT=your-project-id
 
 Google bills each load of the page as one root request. You can also use [a local tileset](docs/features/city-tiles.md#a-local-tileset) and no Google account.
 
-### Make the First Shot
+### Make Your First Shot
 
 ```sh
 npm run geoprevis -- new ~/Documents/geoprevis/my-film

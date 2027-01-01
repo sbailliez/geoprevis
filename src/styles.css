@@ -572,6 +572,10 @@ main {
     Menlo,
     monospace;
 }
+.tiles {
+  max-width: 640px;
+  white-space: pre-line;
+}
 .timeline {
   display: flex;
   align-items: center;

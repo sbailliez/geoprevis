@@ -48,6 +48,12 @@ geoprevis has a small local server and one page. Both use the same core for the 
 
 Cesium waits for some tiles that contain nothing, and then a large area stays coarse. `vite.config.ts` repairs this in the Cesium code during the build. If an update of Cesium changes that code, the build stops with a message.
 
+`server/sampleProject.ts` makes the sample project, and `server/demoCity.ts` calculates its city. The files of the city are not in the repository.
+
+## Page
+
+`npm run build` writes a hash of the source into `dist/source.txt`. `server/pageBuild.ts` compares it at each start and builds the page again if it is different. The new page replaces the old one only after a complete build.
+
 ## Objects
 
 A type is data: a size, speeds and a list of parts. `solids.ts` makes closed solids from cross-sections, and `shapes*.ts` uses them for people, road vehicles, trains, aircraft and ships. `src/scene/objects.ts` draws opaque and transparent parts separately, and it draws a line only on sharp edges.

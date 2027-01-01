@@ -11,7 +11,7 @@ For an index that a program can read, see [llms.txt](llms.txt).
 ## Getting Started
 
 - [What's geoprevis](what-is-geoprevis.md): What the editor is for, the words that it uses, and what it does not do.
-- [Installation](installation.md): Node, the build, access to the city, the first project, the import, and common problems.
+- [Installation](installation.md): Node, the sample project, access to the city, the first project, the import, and common problems.
 
 ## Features
 

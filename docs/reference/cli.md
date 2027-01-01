@@ -14,20 +14,25 @@ npm run geoprevis -- <command>
 
 | Command                            | Result                                                                                  |
 | ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `sample [folder]`                  | Makes a [sample project](../installation.md#install-and-see-the-sample) with a fictional city and opens it. The default folder is `~/Documents/geoprevis/sample`. It keeps a sample that exists, and refuses a different project |
 | `new <folder>`                     | Makes the folder and an empty `project.json`. It does not replace a project that exists. `--frame 9:16` sets [the frame](../features/shots-and-cameras.md#select-the-frame) |
 | `open <folder>`                    | Starts the server for this project and shows its address                                |
 | `import <old folder> <new folder>` | Makes a new project from a project of the NYC 3D Scout editor                           |
 | `--help`                           | Shows the commands                                                                      |
 
-## Options of `open`
+## Options of `open` and `sample`
 
 | Option              | Default             | Purpose                            |
 | ------------------- | ------------------- | ---------------------------------- |
 | `--port <number>`   | `8790`              | Port of the server on `127.0.0.1`  |
-| `--tiles <folder>`  | Google tiles        | Folder with a local `tileset.json` |
+| `--tiles <folder>`  | Google tiles, or the fictional city of a sample | Folder with a local `tileset.json` |
 | `--export <folder>` | `<project>/exports` | Folder for the exported files      |
 
 To open 2 projects at the same time, use 2 ports.
+
+`sample` opens the browser only from a terminal that a person uses. In CI or for a program, it shows only the address.
+
+`open`, `sample`, `render` and each command that uses the surface build the page if it is missing or older than its source. The message goes to the error output.
 
 ## Commands for Scripts and Agents
 

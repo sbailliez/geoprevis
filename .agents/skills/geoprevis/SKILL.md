@@ -15,11 +15,12 @@ This file is in `.agents/skills/geoprevis/` of the geoprevis repository. Resolve
 node <repository>/server/cli.ts --help
 ```
 
-If the file is a copy, ask the user for the folder of the repository. In the text below, `geoprevis` means this command. If a command says that the page is not built, run `npm ci && npm run build` in the repository.
+If the file is a copy, ask the user for the folder of the repository. In the text below, `geoprevis` means this command. If a package is missing, run `npm ci` in the repository. `render`, `surface` and `open` build the page of the editor if it is missing or old. They write this message to the error output.
 
 ## Work in This Order
 
 1. **Find the project.** Ask for its folder, or make one: `geoprevis new <folder>`. For a vertical film, add `--frame 9:16`. Read it: `geoprevis check <folder> --json`.
+   - If the user has no access to the Google city, or wants to try geoprevis, make the sample: `geoprevis sample <folder>`. It has 3 shots and a fictional city at 40.7, -74. This command is also a server, so it does not stop. Run it in the background and give the address to the user.
 2. **Find the types:** `geoprevis types bus --json`. Use the `id`. Do not guess a size or a speed.
 3. **Make the shot.** You must have the latitude and the longitude of the camera.
 
@@ -56,7 +57,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 ## Limits
 
 - **Only `surface` and a city image know the buildings.** The facts can say that an object is visible when a building hides it. With a local city, open the city images. With the Google city, ask the user to look.
-- Each command with `surface`, and each `render` with the Google city, makes 1 root request that Google bills. Put the values of one object in one command. For a local city, add `--tiles <folder>` to `surface`, `shot`, `object` and `render`.
+- Each command with `surface`, and each `render` with the Google city, makes 1 root request that Google bills. Put the values of one object in one command. For a local city, add `--tiles <folder>` to `surface`, `shot`, `object` and `render`. A sample project needs no `--tiles`.
 - The commands `surface` and `render`, and each height with `surface`, start Chrome and a server on `127.0.0.1`. A sandbox can stop them. Ask for permission for this command. Do not calculate the height in a different way.
 - Do not open the editor in a browser to move objects. The commands are exact.
 
