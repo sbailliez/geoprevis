@@ -43,7 +43,7 @@ export function areaAround(at: string, radius: string | undefined): Area {
 /** The area that the cameras see and where the objects are. */
 export function areaOfShots(project: Project): Area {
   const points = project.shots.flatMap((shot) => [
-    ...CAMERA_MOMENTS.flatMap((t) => viewPoints(cameraAt(shot, t), frameOf(project))),
+    ...viewOf(project, shot),
     ...objectPlaces(project, shot).flatMap((place) => corners(place, MARGIN_M)),
   ]);
   if (!points.length)
@@ -64,6 +64,10 @@ export const positionsOf = (project: Project, shot: Shot): Place[] => [
   ...CAMERA_MOMENTS.map((t) => cameraAt(shot, t)),
   ...objectPlaces(project, shot),
 ];
+
+/** The places at the edge of what the cameras of a shot see. */
+export const viewOf = (project: Project, shot: Shot): Place[] =>
+  CAMERA_MOMENTS.flatMap((t) => viewPoints(cameraAt(shot, t), frameOf(project)));
 
 function objectPlaces(project: Project, shot: Shot): Place[] {
   const definitions = allDefinitions(project);

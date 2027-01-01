@@ -25,6 +25,8 @@ A fall has air resistance when the type has a terminal speed. A person, for exam
 
 ## Points on the Path
 
+![A taxi goes around a corner through 2 points, and the panel shows its speed, acceleration and turn](../assets/path.png)
+
 An object that **Moves** goes straight from A to B. To make a curve, add points between them:
 
 1. Move the time of the timeline to the place where you want the point.

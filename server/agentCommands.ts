@@ -33,7 +33,7 @@ import { visibilityLines } from "../src/core/visibility.ts";
 import { loadConfig } from "./config.ts";
 import { cityPermitted, withHiddenBrowser } from "./hiddenBrowser.ts";
 import { areaAround, areaOfShots, describeArea } from "./openCity/area.ts";
-import { checkInCity, makeCity, shotsOutsideCity } from "./openCity/city.ts";
+import { checkInCity, makeCity, shotsOutsideCity, viewsOutsideCity } from "./openCity/city.ts";
 import type { Net } from "./openCity/download.ts";
 import { OVERPASS_URL } from "./openCity/osm.ts";
 import { PlaceSearch } from "./placeSearch.ts";
@@ -171,9 +171,11 @@ export async function renderShots(
   const files = result.files.map((file) => resolve(folders.exportDir, file));
   // An agent must know which city it sees: Google does not permit its city as input for a model.
   const city = withCity && (folders.localTilesDir ? "local" : "google");
-  const outside =
-    withCity && folders.localTilesDir ? await shotsOutsideCity(folders.localTilesDir, project, shots) : [];
-  const { visibility, visibilityNote, warnings } = result;
+  const cityDir = withCity ? folders.localTilesDir : undefined;
+  const outside = cityDir ? await shotsOutsideCity(cityDir, project, shots) : [];
+  const partial = cityDir ? await viewsOutsideCity(cityDir, project, shots) : [];
+  const { visibility, visibilityNote } = result;
+  const warnings = [...partial, ...result.warnings];
   const problems = [...outside, ...result.problems];
   const report = { city, files, visibility, visibilityNote, warnings, problems };
   return {

@@ -27,4 +27,4 @@
 - The documentation is in `docs/`. When you change a command, a field, a button or a limit, change its page in the same commit. A new page also goes in `README.md`, `docs/README.md` and `docs/llms.txt`.
 - After a change of the catalog, run `npm run docs:catalog`. After a change of the editor that is visible, run `npm run docs:images` and look at each picture.
 - The command `sample` and the pictures share the shots and the city of `server/sampleProject.ts` and `server/demoCity.ts`. If you change them, the pictures of the documentation change.
-- The pictures show the fictional city of `server/demoCity.ts`, never the Google city or a real film.
+- The pictures show the fictional city of `server/demoCity.ts`. Only `docs/assets/open-city.jpg` shows the open city, with its credits. Never show the Google city or a real film.

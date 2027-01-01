@@ -109,9 +109,25 @@ Press "Moves" for a constant speed. A warning tells you that a body cannot go do
 Press "Falls" to repair it.`,
 );
 
+const road = ([e, n]: [east: number, north: number]) => at(e, n, 0);
+const TAXI = object("taxi", [5.5, -344, 0, 0], [30, -322.5, 0, 90]);
+export const CORNER_SHOT: Shot = {
+  ...shot(
+    "4A",
+    "Taxi turns the corner",
+    camera(-15, -316, 13, 118, -20),
+    [{ ...TAXI, via: [road([5.8, -332]), road([14, -322.8])], easing: "start" }],
+    undefined,
+    `Press Play. The taxi starts slowly and goes through 2 points.
+Press 1 in "Path", then drag the taxi in the picture. The curve follows.
+Select a different speed, and read the acceleration and the turn at the top left.`,
+  ),
+  clipSeconds: 8,
+};
+
 export const sampleProject = (): Project => ({
   ...emptyProject("Sample"),
-  shots: [HELICOPTER_SHOT, STREET_SHOT, FALL_SHOT],
+  shots: [HELICOPTER_SHOT, STREET_SHOT, FALL_SHOT, CORNER_SHOT],
 });
 
 const CITY_DIR = "city";

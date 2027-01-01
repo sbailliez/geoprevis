@@ -82,6 +82,8 @@ The buttons of **Frame** set the format of the images. The format belongs to the
 | **1:1**    | 1920 × 1920    | 36 × 36 mm      | The same width. You see more at the top and below |
 | **4:5**    | 1536 × 1920    | 28.8 × 36 mm    | You see less at the sides, but more at the top and below |
 
+<img src="../assets/frame-9x16.jpg" alt="The avenue in the format 9:16: high buildings, with a bus, a fire engine and a taxi" width="300" />
+
 The long side is always 36 mm, so a lens has the same angle of view along the long side in each format. After a change of the format, look at each shot again: an object can now be outside the frame.
 
 ## Find a Place

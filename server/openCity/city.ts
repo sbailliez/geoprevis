@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { subtract, type Vec3 } from "../../src/core/geo.ts";
 import type { Project, Shot } from "../../src/core/model.ts";
 import { sampleCity } from "../sampleProject.ts";
-import { type Area, describeArea, MAX_SIDE_M, type Place, Plane, positionsOf } from "./area.ts";
+import { type Area, describeArea, MAX_SIDE_M, type Place, Plane, positionsOf, viewOf } from "./area.ts";
 import { type BuildingCount, drawBuildings } from "./buildings.ts";
 import { seaOf } from "./coast.ts";
 import type { Net } from "./download.ts";
@@ -179,6 +179,27 @@ export async function shotsOutsideCity(dir: string, project: Project, shots: Sho
     .map(
       ({ id }) =>
         `${id}: a camera or an object is not in the area of the open city, so its picture is not complete. Make the city again: ${cityCommand(dir)}`,
+    );
+}
+
+/** Approximately 1 m, because the area of a city comes from rounded calculations. */
+const EDGE_DEGREES = 1e-5;
+
+/** A warning for each shot that sees farther than the area. A different format, lens or direction can cause this. */
+export async function viewsOutsideCity(dir: string, project: Project, shots: Shot[]): Promise<string[]> {
+  const area = await areaOf(dir);
+  if (!area) return [];
+  const wider = {
+    south: area.south - EDGE_DEGREES,
+    west: area.west - EDGE_DEGREES,
+    north: area.north + EDGE_DEGREES,
+    east: area.east + EDGE_DEGREES,
+  };
+  return shots
+    .filter((shot) => !viewOf(project, shot).every((point) => isIn(wider, point)))
+    .map(
+      ({ id }) =>
+        `${id}: the camera sees past the edge of the open city, so buildings can be missing there. To get the area of all shots, run: ${cityCommand(dir)}`,
     );
 }
 

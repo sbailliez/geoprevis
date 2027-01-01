@@ -19,7 +19,7 @@ npm ci
 npm run geoprevis -- sample
 ```
 
-The last command makes a project with a small fictional city and 3 shots, and opens it in your browser. No account is necessary. The first start also builds the page of the editor.
+The last command makes a project with a small fictional city and 4 shots, and opens it in your browser. No account is necessary. The first start also builds the page of the editor.
 
 | Shot | What it shows |
 | --- | --- |

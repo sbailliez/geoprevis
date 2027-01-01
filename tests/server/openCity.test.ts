@@ -2,9 +2,15 @@ import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "vitest";
-import { areaAround, Plane } from "../../server/openCity/area.ts";
+import { areaAround, areaOfShots, Plane } from "../../server/openCity/area.ts";
 import { drawBuildings } from "../../server/openCity/buildings.ts";
-import { buildCity, checkInCity, makeCity, shotsOutsideCity } from "../../server/openCity/city.ts";
+import {
+  buildCity,
+  checkInCity,
+  makeCity,
+  shotsOutsideCity,
+  viewsOutsideCity,
+} from "../../server/openCity/city.ts";
 import { download, type Net } from "../../server/openCity/download.ts";
 import { Ground } from "../../server/openCity/ground.ts";
 import { Mesh } from "../../server/openCity/mesh.ts";
@@ -486,6 +492,19 @@ it("gives a problem for each shot with a camera or an object outside the city", 
   expect(problems.map((problem) => problem.slice(0, 3))).toEqual(["1B:", "1C:"]);
   expect(problems[0]).toContain(`city "${dir}"`);
   expect(await shotsOutsideCity(dir, project, project.shots)).toEqual([]);
+});
+
+it("warns about a shot that sees past the edge of the city", async () => {
+  const camera = { ...CENTER, heightM: 40, heading: 0, pitch: 0, lensMm: 24 };
+  const project = emptyProject("Film");
+  project.frame = "9:16";
+  project.shots = [{ id: "1A", name: "", notes: "", clipSeconds: 4, cameraStart: camera, objects: [] }];
+  await makeCity(dir, areaOfShots(project), fakeNet([TOWER]).net, OVERPASS_URL);
+  const warnings = () => viewsOutsideCity(join(dir, "city"), project, project.shots);
+  expect(await warnings()).toEqual([]);
+  project.frame = "16:9";
+  expect(await warnings()).toEqual([expect.stringContaining("1A: the camera sees past the edge")]);
+  expect(await shotsOutsideCity(join(dir, "city"), project, project.shots)).toEqual([]);
 });
 
 it("warns about an empty map and asks for it again", async () => {

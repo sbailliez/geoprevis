@@ -10,7 +10,7 @@ import { WATER_M, writeDemoCity } from "../server/demoCity.ts";
 import { GoogleTiles } from "../server/googleTiles.ts";
 import { PlaceSearch } from "../server/placeSearch.ts";
 import { ProjectStore } from "../server/projectStore.ts";
-import { camera, FALL_SHOT, HELICOPTER_SHOT, object, shot } from "../server/sampleProject.ts";
+import { CORNER_SHOT, camera, FALL_SHOT, HELICOPTER_SHOT, object, shot } from "../server/sampleProject.ts";
 import { emptyProject, type Shot } from "../src/core/model.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -31,6 +31,7 @@ const SHOTS: Shot[] = [
     object("nyc-ferry", [770, -440, WATER_M, 285]),
   ]),
   { ...FALL_SHOT, id: "4A", notes: "" },
+  { ...CORNER_SHOT, id: "5A", notes: "" },
 ];
 
 async function main(): Promise<void> {
@@ -63,8 +64,11 @@ async function main(): Promise<void> {
     page.on("pageerror", (error) => console.error(error.message));
     await page.goto(`http://127.0.0.1:${(app.address() as AddressInfo).port}`);
     await takePictures(page);
-    await page.getByRole("button", { name: "Export all shots" }).click();
-    await page.locator(".result", { hasText: "files saved" }).waitFor({ timeout: 60_000 });
+    const exportAll = async (): Promise<void> => {
+      await page.getByRole("button", { name: "Export all shots" }).click();
+      await page.locator(".result", { hasText: "files saved" }).waitFor({ timeout: 90_000 });
+    };
+    await exportAll();
     for (const [from, to] of [
       ["2A_pov.jpg", "export-city.jpg"],
       ["2A_start_guide.jpg", "export-guide.jpg"],
@@ -74,6 +78,12 @@ async function main(): Promise<void> {
       ["1A_shot.json", "example-shot.json"],
     ] as const)
       await copyFile(join(exportDir, from), join(ASSETS, to));
+    await openShot(page, "2A");
+    await page.getByRole("button", { name: "9:16", exact: true }).click();
+    await page.getByRole("button", { name: "Export shot", exact: true }).click();
+    await page.locator(".result", { hasText: "2A" }).waitFor({ timeout: 60_000 });
+    await page.locator(".result", { hasText: "files saved" }).waitFor({ timeout: 60_000 });
+    await copyFile(join(exportDir, "2A_start_guide.jpg"), join(ASSETS, "frame-9x16.jpg"));
   } finally {
     await browser.close();
     app.closeAllConnections();
@@ -84,14 +94,16 @@ async function main(): Promise<void> {
   }
 }
 
+async function openShot(page: Page, id: string): Promise<void> {
+  await page.locator(".current").click();
+  await page.locator(".shots button", { hasText: id }).first().click();
+  await page.waitForTimeout(900);
+  await page.locator(".tiles", { hasText: "City loaded" }).waitFor();
+  await page.mouse.move(900, 500);
+}
+
 async function takePictures(page: Page): Promise<void> {
-  const open = async (id: string): Promise<void> => {
-    await page.locator(".current").click();
-    await page.locator(".shots button", { hasText: id }).click();
-    await page.waitForTimeout(900);
-    await page.locator(".tiles", { hasText: "City loaded" }).waitFor();
-    await page.mouse.move(900, 500);
-  };
+  const open = (id: string) => openShot(page, id);
   const take = (name: string, sidebar = false) =>
     sidebar
       ? page.locator("#sidebar").screenshot({ path: join(ASSETS, name) })
@@ -107,6 +119,9 @@ async function takePictures(page: Page): Promise<void> {
   await open("4A");
   await page.getByRole("slider", { name: "Time" }).fill("0.4");
   await take("gravity.png");
+  await open("5A");
+  await page.getByRole("slider", { name: "Time" }).fill("0.41");
+  await take("path.png");
 }
 
 await main();

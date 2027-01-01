@@ -20,7 +20,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 ## Work in This Order
 
 1. **Find the project.** Ask for its folder, or make one: `geoprevis new <folder>`. For a vertical film, add `--frame 9:16`. Read it: `geoprevis check <folder> --json`.
-   - If the user has no access to the Google city, or wants to try geoprevis, make the sample: `geoprevis sample <folder>`. It has 3 shots and a fictional city at 40.7, -74. This command is also a server, so it does not stop. Run it in the background and give the address to the user.
+   - If the user has no access to the Google city, or wants to try geoprevis, make the sample: `geoprevis sample <folder>`. It has 4 shots and a fictional city at 40.7, -74. This command is also a server, so it does not stop. Run it in the background and give the address to the user.
 2. **Find the types:** `geoprevis types bus --json`. Use the `id`. Do not guess a size or a speed.
 3. **Make the shot.** You must have the latitude and the longitude of the camera. If the user gives a place, find it: `geoprevis place "Brooklyn Bridge, New York" --json`. Do not guess the coordinates.
 
@@ -56,7 +56,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 - The acceleration and the turn in the notes have no limit. Tell the user the numbers if they are high: 1 g is the acceleration of a fall.
 - For a fall, use `--motion fall`. Without `--to`, the object falls to the surface below it. For a jump or a throw, use `--motion arc --to <forward,right,up>`.
 
-- All shots have one frame format: `16:9`, `9:16`, `2.39:1`, `1:1` or `4:5`. `geoprevis frame <folder> 9:16` changes it for the complete project. Do this only when the user asks, then run `check`, because an object can now be outside the frame.
+- All shots have one frame format: `16:9`, `9:16`, `2.39:1`, `1:1` or `4:5`. `geoprevis frame <folder> 9:16` changes it for the complete project. Do this only when the user asks, then run `check`, because an object can now be outside the frame. With an open city, also run `geoprevis city <folder>` again, because the new frame can see more of it.
 - `geoprevis surface <folder> <shot> 30,-4 80,-30` gives the height of the city at each position (forward,right) and changes nothing. Use it to find a street or a clear path. One command can have many positions and makes one root request.
 - `track` in the JSON answer gives the position and the part in the frame at 5 times of the clip. For an object with `via` or `easing`, `positions` gives 25 positions. The exported images show only A and B.
 

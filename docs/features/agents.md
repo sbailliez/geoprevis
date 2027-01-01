@@ -65,6 +65,27 @@ npm run -s geoprevis -- object my-film 1A bus --at 30,-4,surface --speed 25mph -
 npm run -s geoprevis -- render my-film --shot 1A --json
 ```
 
+These commands make a taxi that starts slowly and turns a corner, in the [sample project](../installation.md):
+
+```sh
+npm run -s geoprevis -- shot sample 5A --camera 40.697154,-74.000177,surface+13 --heading 118 --pitch -20 --lens 24 --seconds 8 --name "Corner"
+npm run -s geoprevis -- object sample 5A taxi --at 31,15,surface --via 26,4,surface --via 29,-8,surface --to 43,-15,surface --easing start
+npm run -s geoprevis -- render sample --shot 5A --json
+```
+
+These commands make [the picture of the open city](open-city.md). Make the shot first, because the area of the city comes from it:
+
+```sh
+npm run -s geoprevis -- new harbor
+npm run -s geoprevis -- shot harbor 1A --camera 40.7012,-73.9990,45 --heading 335 --pitch -3 --lens 28 --name "River"
+npm run -s geoprevis -- object harbor 1A aw139 --at 110,-5,18 --speed 40mph --direction right
+npm run -s geoprevis -- city harbor
+npm run -s geoprevis -- object harbor 1A nyc-ferry --at 190,45,surface --speed 15mph --direction left --open-city
+npm run -s geoprevis -- render harbor --open-city --json
+```
+
+For a vertical film, write `--frame 9:16` after the command `new`.
+
 [Command Line](../reference/cli.md#commands-for-scripts-and-agents) explains each option.
 
 ## Permissions

@@ -22,7 +22,7 @@ beforeEach(async () => {
 it("makes shots with notes and without warnings, and their city", async () => {
   expect(await makeSample(dir)).toBe(true);
   const { project } = await store.read();
-  expect(project.shots.map((shot) => shot.id)).toEqual(["1A", "2A", "3A"]);
+  expect(project.shots.map((shot) => shot.id)).toEqual(["1A", "2A", "3A", "4A"]);
   for (const shot of project.shots) {
     expect(shot.name).not.toBe("");
     expect(shot.notes).toContain("Press");

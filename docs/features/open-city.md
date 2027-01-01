@@ -4,6 +4,8 @@ title: "Open City"
 
 # Open City
 
+![Lower Manhattan from the East River as simple blocks, with a helicopter and a ferry](../assets/open-city.jpg)
+
 The command `city` makes a simple 3D city from open data, at its true position on the earth. You can save its pictures and send them to an image or video model. Google does not permit this for its own city.
 
 Plan the shots with the Google city if you want to see the real place. Then export the same shots with the open city. The cameras, the objects and the positions stay the same.
@@ -31,7 +33,7 @@ npm run geoprevis -- city ~/Documents/geoprevis/my-film --at 40.7061,-73.9969 --
 
 The largest area is 6 × 6 km, which is a radius of 3000 m. This area replaces the area of the shots.
 
-If you move a camera or an object to a new place, make the city again. `render` gives a problem for each shot with a camera or an object outside the area.
+Make the city again after you move or turn a camera, move an object to a new place, or select a wider lens or frame format. `render` gives a warning for each shot that sees past the edge of the area. It gives a problem for each shot with a camera or an object outside the area.
 
 ### Time and Size
 

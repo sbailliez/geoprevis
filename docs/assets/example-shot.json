@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "exportedAt": "2027-01-01T00:24:59.185Z",
+  "exportedAt": "2027-01-01T15:44:56.255Z",
   "shot": "1A",
   "name": "Helicopter over the park",
   "notes": "",
@@ -50,7 +50,8 @@
             "heightPercent": 7.72,
             "distanceM": 107.01,
             "visible": true
-          }
+          },
+          "visiblePercent": 100
         }
       ]
     },
@@ -86,7 +87,8 @@
             "heightPercent": 6.82,
             "distanceM": 120.69,
             "visible": true
-          }
+          },
+          "visiblePercent": 100
         }
       ]
     }
@@ -104,6 +106,8 @@
       },
       "motion": "steady",
       "averageSpeedMps": 17.91,
+      "highestSpeedMps": 17.91,
+      "pathLengthM": 71.65,
       "motionNotes": [
         {
           "text": "72 m at 40.1 mph",

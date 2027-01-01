@@ -111,7 +111,7 @@ at 25 mph, and a helicopter crosses from left to right above the street. Check i
 
 ## Screenshots
 
-The pictures show a small fictional city. With Google tiles, you work in the real one.
+The pictures show a small fictional city, except the picture of the open city. With Google tiles, you work in the real place.
 
 <img src="docs/assets/editor.png" alt="The editor: the panel of the shot on the left, and a helicopter that moves from A to B above a city" width="100%" />
 
@@ -136,6 +136,16 @@ The pictures show a small fictional city. With Google tiles, you work in the rea
       <sub><b>Compass</b> &mdash; it turns with the camera, so each letter is where that direction is in the picture.</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/path.png" alt="A taxi goes around a corner through 2 points, and the panel shows its speed, acceleration and turn" width="100%" /><br />
+      <sub><b>Curved paths</b> &mdash; add points, drag them in the picture, and start or stop slowly.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/open-city.jpg" alt="Lower Manhattan from the East River as simple blocks, with a helicopter and a ferry" width="100%" /><br />
+      <sub><b>Open city</b> &mdash; a real place from OpenStreetMap. You can save this picture and send it to a model.</sub>
+    </td>
+  </tr>
 </table>
 
 ## Why geoprevis
@@ -158,7 +168,7 @@ npm ci
 npm run geoprevis -- sample
 ```
 
-The last command opens the editor with 3 shots in a small fictional city. **No account is necessary.** Press **Play**, and hold the mouse on the name of the shot to read what you can try.
+The last command opens the editor with 4 shots in a small fictional city. **No account is necessary.** Press **Play**, and hold the mouse on the name of the shot to read what you can try.
 
 ### Give Access to the City
 

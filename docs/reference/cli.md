@@ -120,8 +120,8 @@ npm run -s geoprevis -- object my-film 1A taxi --at 20,-4,surface --via 50,-4,su
 | `files` | The saved files |
 | `visibility` | For each shot and each moment, the [`visiblePercent`](export-data.md#moments) of each object |
 | `visibilityNote` | Why `visibility` is empty: the Google city, or no city |
-| `warnings` | One line for each object with less than 30 % visible |
-| `problems` | The shots that failed, and the tiles that failed |
+| `warnings` | One line for each object with less than 30 % visible, and for each shot that sees past the edge of the open city |
+| `problems` | The shots that failed, the tiles that failed, and the shots with a camera or an object outside the open city |
 
 ## Correct a Generated Clip
 

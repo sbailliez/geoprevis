@@ -121,7 +121,7 @@ async function main(): Promise<void> {
     extra(2);
     const dir = resolve(first ?? join(homedir(), "Documents", "geoprevis", "sample"));
     const made = await makeSample(dir);
-    console.log(made ? `Made a fictional city and 3 shots in ${dir}` : `Your sample project is in ${dir}`);
+    console.log(made ? `Made a fictional city and 4 shots in ${dir}` : `Your sample project is in ${dir}`);
     await serve(dir, Number(values.port), folders(dir), (url) => {
       const path = /\s/.test(dir) ? `"${dir}"` : dir;
       console.log(`

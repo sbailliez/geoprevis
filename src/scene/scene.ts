@@ -339,10 +339,12 @@ export class Scene {
         },
       });
     };
+    // The label is below its point, so a street would hide it.
+    const disableDepthTestDistance = Number.POSITIVE_INFINITY;
     const label = (at: GeoPoint, text: string, css: string, offset = -14): void => {
       entities.add({
         position: position(at),
-        point: { pixelSize: 7, color: Color.fromCssColorString(css) },
+        point: { pixelSize: 7, color: Color.fromCssColorString(css), disableDepthTestDistance },
         label: {
           text,
           font: "11px ui-monospace, Menlo, monospace",
@@ -350,6 +352,7 @@ export class Scene {
           pixelOffset: new Cartesian2(0, offset),
           showBackground: true,
           backgroundColor: Color.BLACK.withAlpha(0.55),
+          disableDepthTestDistance,
         },
       });
     };
