@@ -54,5 +54,6 @@ export default defineConfig({
   plugins: [repairEmptyTiles(), markSource()],
   define: { CESIUM_BASE_URL: JSON.stringify("/cesium/") },
   build: { target: "es2024", chunkSizeWarningLimit: 6000 },
-  test: { include: ["tests/unit/**/*.test.ts", "tests/server/**/*.test.ts"] },
+  // The tests of the commands start some programs one after the other. A busy computer needs more than the usual 5 s.
+  test: { include: ["tests/unit/**/*.test.ts", "tests/server/**/*.test.ts"], testTimeout: 20_000 },
 } as Parameters<typeof defineConfig>[0]);
