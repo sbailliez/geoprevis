@@ -28,12 +28,15 @@ buses, trains, aircraft, boats and ships are in `src/core/catalogVehicles.ts`. T
 - The height never goes above or below the 2 ends of a leg, because its slope at a point is the harmonic mean of the slopes
   before and after it. At a highest or a lowest point, the slope is 0.
 - At a point between a steep leg and a level leg, the level part of the tangent is at most 2 times the level slope of the
-  slower leg. Thus a vertical takeoff or landing stays vertical, and the path has a corner at its point. This limit does not
-  change a path with no height difference.
+  slower leg. Thus a vertical takeoff or landing stays vertical, and the path has a corner at its point. The tangent also
+  has no part opposite to the level direction of a leg, so the object does not go past a steep point and back. These 2 rules
+  do not change a path with no height difference.
 - The object moves by the true length of the curve, from 32 samples for each leg. Without a slow start or stop, its speed is
   constant.
 - The direction is the direction of travel plus an angle. The angle at A is `yaw` of A minus the direction of travel at A, and
-  B is the same. Between them, the angle changes with the distance. On a vertical part, the object keeps its direction.
+  B is the same. Between them, the angle changes with the distance. On a part steeper than approximately
+  78°, the object turns evenly from the direction before it to the direction after it. At A and B, a steep part has the
+  nearest direction of the path.
 - The force to the side is `v² / r`, where `r` is the radius of the curve from above.
 
 ## Slow Start and Stop
