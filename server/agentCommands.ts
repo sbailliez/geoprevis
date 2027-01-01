@@ -24,6 +24,7 @@ import {
   parseSpeed,
 } from "../src/core/relative.ts";
 import { reportText, shotReport } from "../src/core/report.ts";
+import { copyShot, moveShot, removeShot, renameShot } from "../src/core/shotList.ts";
 import { visibilityLines } from "../src/core/visibility.ts";
 import { cityPermitted, withHiddenBrowser } from "./hiddenBrowser.ts";
 import type { ServerFolders } from "./projectServer.ts";
@@ -37,6 +38,9 @@ export const AGENT_OPTIONS = {
   shot: { type: "string", multiple: true },
   "no-city": flag,
   remove: flag,
+  rename: text,
+  copy: text,
+  position: text,
   name: text,
   notes: text,
   seconds: text,
@@ -267,13 +271,20 @@ export async function editShot(
   id: string,
   options: Options,
 ): Promise<string> {
+  const { remove, rename, copy } = options;
+  if ([remove, rename !== undefined, copy !== undefined].filter(Boolean).length > 1)
+    throw new Error("Use only one of --remove, --rename and --copy");
+  if (remove && options.position !== undefined) throw new Error("Use --position without --remove");
+  const finalId = rename ?? copy ?? id;
   const project = await change(store, folders, (draft, height) => {
-    if (options.remove) {
-      const shot = findShot(draft, id);
-      draft.shots = draft.shots.filter((s) => s !== shot);
+    if (remove || rename !== undefined || copy !== undefined) findShot(draft, id);
+    if (remove) {
+      removeShot(draft, id);
       return;
     }
-    let shot = draft.shots.find((s) => s.id === id);
+    if (rename !== undefined) renameShot(draft, id, rename);
+    if (copy !== undefined) copyShot(draft, id, copy);
+    let shot = draft.shots.find((s) => s.id === finalId);
     if (!shot) {
       if (!options.camera) throw new Error(`The shot ${id} is new, so --camera lat,lon,height is necessary`);
       const cameraStart = { lat: 0, lon: 0, heightM: 0, heading: 0, pitch: 0, lensMm: 35 };
@@ -287,8 +298,13 @@ export async function editShot(
     const end = endCamera(shot, options, height);
     if (end) shot.cameraEnd = end;
     else delete shot.cameraEnd;
+    const position = numberOf(options, "position");
+    if (position === undefined) return;
+    if (!Number.isInteger(position) || position < 1 || position > draft.shots.length)
+      throw new Error(`--position must be a whole number from 1 to ${draft.shots.length}`);
+    moveShot(draft, shot.id, position - 1);
   });
-  return answer(project, id, options);
+  return answer(project, finalId, options);
 }
 
 function startCamera(current: CameraKey, options: Options, height: Resolver): CameraKey {

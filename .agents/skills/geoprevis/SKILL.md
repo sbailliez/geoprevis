@@ -47,6 +47,7 @@ If the file is a copy, ask the user for the folder of the repository. In the tex
 - A height without `surface` is above sea level for `--camera`, and above camera A for `--at`, `--to` and `--end`. A negative value is below it.
 - `surface` is the **highest** surface at that position. It can be a roof, a bridge or a tree. If two positions in a street have heights that are much different, move one of them.
 - To change an object, give its id, for example `bus-1`. The command changes only the options that you give.
+- To make a variation of a shot, use `geoprevis shot <folder> 1A --copy 1B --lens 85`. The other options change the copy. `--rename <new id>` changes the id, and `--position 1` puts the shot first in the list. Exported files keep the old id: tell the user.
 - `--speed` with `--direction` calculates position B. The height stays the same, but an object that you put on `surface` in the same command stays on the surface. For a different height, use `--to`.
 - For a fall, use `--motion fall`. Without `--to`, the object falls to the surface below it. For a jump or a throw, use `--motion arc --to <forward,right,up>`.
 

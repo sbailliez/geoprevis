@@ -16,6 +16,26 @@ A shot has a start camera (A), an optional end camera (B) and a length. The pane
 
 The list has a search for numbers, descriptions and notes. The arrows **‹** and **›** go to the previous and the next shot.
 
+## Change the List
+
+Open the list and press **⋯** next to a shot. This selects the shot and shows its fields below the list.
+
+| Control | Result |
+| --- | --- |
+| **Number** | The new number of the shot. Press Enter, or go to a different field. Escape takes back the text |
+| **Description** | The new text. Without a text, the shot shows its number |
+| **Move up**, **Move down** | Changes the position in the list. With a search, the shot moves past the shots that you see |
+| **Copy** | Puts a complete copy after the shot and selects it. The copy gets the next free number, such as 7D after 7C |
+| **Remove** | Removes the shot and selects the next one. There is no question before it, because **Undo** brings the shot back |
+| **Done** | Shows the form for a new shot again |
+
+**Sort by number** puts all shots in the order of their numbers, with 2 before 10.
+
+The editor refuses a number that a different shot has. It also refuses a number that gives the same export files, such as 1a and 1A.
+
+> [!WARNING]
+> The number is the start of each export file name. After a new number or a removal, the files of the old number stay in the folder `exports`. Export the shot again, and remove the old files by hand.
+
 ## Start and End
 
 Each card has its own buttons, so you cannot mix A and B.

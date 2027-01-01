@@ -50,7 +50,7 @@ This page tells you what geoprevis does not do, or does only in part.
 | Limit                                                        | Result                                                             |
 | ------------------------------------------------------------ | ------------------------------------------------------------------ |
 | The frame format belongs to the project                      | All shots have the same format. Use 2 projects for 2 formats       |
-| You cannot rename, copy, sort or remove a shot in the editor | Edit `project.json`. The command `shot --remove` removes a shot    |
+| Exported files keep the old number of a shot                 | After a new number or a removal, remove the old files by hand      |
 | `check` and the editor do not know if a building hides an object. An object can be in the frame and behind a building | Look at the shot in the editor, or export it with a local tileset to get [the visible part](features/export.md#the-visible-part-of-an-object) |
 | Undo starts again after a reload                             | Use a copy from [the history](reference/project-format.md#history) |
 | There is no search for an address                            | Fly there, or give the coordinates to the command `shot`           |

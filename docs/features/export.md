@@ -4,7 +4,7 @@ title: "Export"
 
 # Export
 
-**Export shot** saves the current shot. **Export all shots** saves each shot of the project. The files go to the folder `exports` of the project, or to the folder of `--export`. A new export replaces the files with the same names.
+**Export shot** saves the current shot. **Export all shots** saves each shot of the project. The files go to the folder `exports` of the project, or to the folder of `--export`. A new export replaces the files with the same names. It does not remove the files of a shot that has a new number or that you removed.
 
 |                        City alone                        |                                   Guide with the objects                                    |
 | :------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
