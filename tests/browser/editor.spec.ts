@@ -649,7 +649,10 @@ test("draws an open city at true heights and with its credits", async ({ store }
   const [front, behind] = measured.visibility[0].objects;
   expect(front.visiblePercent).toBeGreaterThan(90);
   expect(behind.visiblePercent).toBe(0);
-  expect(measured.warnings).toEqual([expect.stringContaining("hides 100 %")]);
+  expect(measured.warnings).toEqual([
+    expect.stringContaining("1A: the camera sees past the edge"),
+    expect.stringContaining("hides 100 %"),
+  ]);
   const data = await readFile(join(folders.exportDir, "1A_shot.json"), "utf8");
   expect(data).toContain("© OpenStreetMap contributors");
   expect(data).toContain("Terrain: Mapzen, U.S. Geological Survey, NOAA");
